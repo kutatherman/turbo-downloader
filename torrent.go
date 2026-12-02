@@ -204,9 +204,7 @@ func (g *Gestion) executerTorrent(ctx context.Context, d *DL) {
 			g.maj(d, func(d *DL) { d.Message, d.Vitesse = "Torrent terminé (morceaux vérifiés)", 0 })
 			g.apresTelechargement(d) // antivirus et automatisation
 			g.maj(d, func(d *DL) { d.Etat, d.Fini = EtatTermine, time.Now().UnixMilli() })
-			if lireReglages().Notifications {
-				g.toast("succes", "Terminé : "+d.Nom)
-			}
+			g.termine(d)
 			if lireReglages().BTPartager {
 				// Partage après la fin : on reste connecté jusqu'à la suppression ou la fermeture
 				g.maj(d, func(d *DL) { d.Message += " · partage en cours" })

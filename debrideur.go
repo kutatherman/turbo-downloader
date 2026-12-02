@@ -44,7 +44,7 @@ func appelAPI(ctx context.Context, methode, adresse, cle string, corps io.Reader
 	defer r.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(r.Body, 4<<20))
 	if r.StatusCode == 401 || r.StatusCode == 403 {
-		return errors.New("clé API refusée : vérifie-la dans Préférences > BitTorrent")
+		return errors.New("clé API refusée : vérifie-la dans Préférences > Débrideur")
 	}
 	if r.StatusCode >= 400 {
 		return fmt.Errorf("le service répond %d : %s", r.StatusCode, strings.TrimSpace(string(b[:min(len(b), 160)])))

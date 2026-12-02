@@ -296,3 +296,18 @@ body { --wails-drop-target: drop; }
 .secret input { width: 100%; padding-right: 40px; }
 .oeil { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; cursor: pointer; font-size: 15px; opacity: .45; padding: 4px 6px; border-radius: 6px; transition: opacity .15s; }
 .oeil:hover, .oeil.actif { opacity: 1; }
+
+/* ---------- Mise à jour, état du réseau, programmation ---------- */
+/* Bandeau « nouvelle version » : glisse depuis le haut */
+.bandeau { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 18px; background: var(--violet-doux); border-bottom: 1px solid var(--bord); font-size: 13px; animation: bandeauEntree .35s cubic-bezier(.2, .8, .2, 1); }
+.bandeau[hidden], .alerte-etat[hidden] { display: none; }
+.bandeau .btn.petit { margin-top: 0; }
+.bandeau.sortie { animation: bandeauSortie .25s ease forwards; }
+@keyframes bandeauEntree { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+@keyframes bandeauSortie { to { opacity: 0; transform: translateY(-100%); } }
+/* Alertes de la barre d'état (hors ligne, programmation) : apparition en douceur */
+.alerte-etat { border: 0; background: var(--corail-doux); color: var(--texte); border-radius: 99px; padding: 2px 10px; font: inherit; font-weight: 600; animation: entree .3s ease; }
+button.alerte-etat { cursor: pointer; }
+.ligne-heures { display: flex; gap: 16px; margin: 6px 0 4px 26px; }
+.ligne-heures input { margin-left: 6px; }
+.compte { font-size: 44px; font-weight: 700; text-align: center; margin: 8px 0; color: var(--corail); font-variant-numeric: tabular-nums; }

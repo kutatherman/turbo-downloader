@@ -27,6 +27,7 @@ func main() {
 		OnStartup:        app.startup,
 		OnDomReady:       iconeFenetre, // logo de la fenêtre et de la barre des tâches
 		OnShutdown:       app.shutdown,
+		OnBeforeClose:    app.avantFermeture, // la croix réduit près de l'horloge (réglage)
 		Bind:             []interface{}{app},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               "telechargeur-6f3c2a1e-8b4d",

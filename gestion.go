@@ -70,6 +70,7 @@ type Gestion struct {
 	sale  bool // la liste a changé depuis la dernière sauvegarde
 	ctx   context.Context
 	lim   *Limiteur
+	app   *App
 }
 
 func nouvelleGestion() *Gestion {
@@ -154,6 +155,17 @@ func (g *Gestion) toast(genre, msg string) {
 	}
 }
 
+// termine : message de fin dans l'application et notification Windows si la fenêtre est cachée
+func (g *Gestion) termine(d *DL) {
+	if !lireReglages().Notifications {
+		return
+	}
+	g.toast("succes", "Terminé : "+d.Nom)
+	if g.app != nil {
+		g.app.notifier(tr("Téléchargement terminé", "Download complete"), d.Nom)
+	}
+}
+
 // Anti-veille Windows (kernel32.SetThreadExecutionState)
 var procSetThreadExecutionState = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetThreadExecutionState")
 
@@ -167,6 +179,8 @@ func (g *Gestion) boucle() {
 	// L'anti-veille Windows est lié au fil d'exécution : on garde toujours le même
 	runtime.LockOSThread()
 	veilleBloquee := false
+	occupe := false    // des téléchargements restaient à faire au passage précédent
+	blocagePrec := "-" // dernier motif envoyé à l'interface
 	tic := time.NewTicker(600 * time.Millisecond)
 	n := 0
 	for range tic.C {
@@ -174,14 +188,31 @@ func (g *Gestion) boucle() {
 		g.lim.regler(int64(r.limiteKo()) * 1024)
 
 		g.mu.Lock()
-		actifs := 0
+		conso.compter(g.items)
+		blocage := raisonBlocage(r)
+		actifs, restants := 0, 0
 		for _, d := range g.items {
-			if d.Etat == EtatEnCours || d.Etat == EtatVerif {
+			switch d.Etat {
+			case EtatEnCours, EtatVerif:
 				actifs++
+				restants++
+				// Hors de la plage horaire ou plafond atteint : on arrête, la reprise se fera seule
+				if blocage != "" && d.Etat == EtatEnCours && d.annuler != nil {
+					d.annuler()
+					d.Etat, d.Message, d.Vitesse = EtatAttente, blocage, 0
+					g.sale = true
+					actifs--
+				}
+			case EtatAttente:
+				restants++
+				if blocage != "" && d.Message != blocage {
+					d.Message = blocage
+					g.sale = true
+				}
 			}
 		}
 		for _, d := range g.items {
-			if actifs >= r.MaxSimultanes {
+			if actifs >= r.MaxSimultanes || blocage != "" {
 				break
 			}
 			if d.Etat == EtatAttente {
@@ -190,6 +221,16 @@ func (g *Gestion) boucle() {
 			}
 		}
 		g.mu.Unlock()
+
+		if blocage != blocagePrec {
+			blocagePrec = blocage
+			wr.EventsEmit(g.ctx, "blocage", blocage)
+		}
+		// File terminée : veille ou arrêt du PC si demandé (une seule fois)
+		if occupe && restants == 0 && r.FinAction != "" && r.FinAction != "rien" && g.app != nil {
+			go g.app.lancerFin(r.FinAction)
+		}
+		occupe = restants > 0
 
 		// Empêche la mise en veille tant qu'un téléchargement tourne
 		if veut := r.EmpecherVeille && actifs > 0; veut != veilleBloquee {
@@ -204,6 +245,9 @@ func (g *Gestion) boucle() {
 		wr.EventsEmit(g.ctx, "liste", g.liste())
 		if n++; n%5 == 0 {
 			g.sauver()
+		}
+		if n%50 == 0 {
+			conso.sauver()
 		}
 	}
 }
@@ -227,6 +271,8 @@ func (g *Gestion) demarrer(d *DL) {
 
 // Ajouter met un téléchargement HTTP ou magnet dans la file.
 func (g *Gestion) ajouter(lien, dossier, nom, referer, cookie, ua string) *DL {
+	// Dossier par défaut (pas choisi exprès) : le rangement par type peut s'appliquer
+	parDefaut := dossier == "" || strings.EqualFold(filepath.Clean(dossier), filepath.Clean(lireReglages().Dossier))
 	if dossier == "" {
 		dossier = lireReglages().Dossier
 	}
@@ -242,6 +288,9 @@ func (g *Gestion) ajouter(lien, dossier, nom, referer, cookie, ua string) *DL {
 		d.Type = "http"
 		d.Nom, d.NomAuto = nomFichierSur(nom, lien), nom == ""
 		d.Message = "En attente"
+		if parDefaut {
+			d.Dossier = dossierRange(d.Dossier, d.Nom)
+		}
 	}
 	g.mu.Lock()
 	if d.Type == "http" {

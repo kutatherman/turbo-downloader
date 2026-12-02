@@ -2,7 +2,7 @@
 ; Compilation : ISCC.exe installateur.iss  →  Downloads\Turbo-Downloader-Setup.exe
 
 #define AppNom "Turbo-Downloader"
-#define AppVersion "2.1.0"
+#define AppVersion "2.2.0"
 #define AppExe "Turbo-Downloader.exe"
 
 [Setup]
@@ -29,8 +29,8 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ChangesAssociations=yes
-; Ferme l'application si elle tourne pendant une mise à jour
-CloseApplications=yes
+; Ferme l'application si elle tourne pendant une mise à jour, même réduite près de l'horloge
+CloseApplications=force
 
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
@@ -87,11 +87,13 @@ Root: HKA; Subkey: "Software\Turbo-Downloader\Capabilities\URLAssociations"; Val
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Turbo-Downloader"; ValueData: "Software\Turbo-Downloader\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#AppExe}"; Parameters: "--extension=chrome"; Flags: nowait runasoriginaluser; Tasks: chrome
-Filename: "{app}\{#AppExe}"; Parameters: "--extension=edge"; Flags: nowait runasoriginaluser; Tasks: edge
+Filename: "{app}\{#AppExe}"; Parameters: "--extension=chrome"; Flags: nowait runasoriginaluser; Tasks: chrome; Check: not WizardSilent
+Filename: "{app}\{#AppExe}"; Parameters: "--extension=edge"; Flags: nowait runasoriginaluser; Tasks: edge; Check: not WizardSilent
 ; Windows protège un choix déjà fait (ex. FDM) : sa page s'ouvre pour confirmer d'un clic
 Filename: "ms-settings:defaultapps?registeredAppMachine=Turbo-Downloader"; Description: "Ouvrir les réglages Windows pour confirmer {#AppNom} comme application par défaut"; Flags: shellexec postinstall skipifsilent runasoriginaluser; Tasks: torrent magnet
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppNom}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Mise à jour lancée depuis l'application (mode silencieux) : on la rouvre à la fin
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [Code]
 // Vrai si le navigateur est installé (déclaré à Windows dans « App Paths »)

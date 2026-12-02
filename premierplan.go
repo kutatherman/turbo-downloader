@@ -38,6 +38,15 @@ const (
 	iconBig   = 1
 )
 
+// fenetrePrincipale : la fenêtre Wails de l'application (classe + titre : un dossier de
+// l'Explorateur nommé « Turbo-Downloader » porte le même titre)
+func fenetrePrincipale() uintptr {
+	classe, _ := windows.UTF16PtrFromString("wailsWindow")
+	titre, _ := windows.UTF16PtrFromString("Turbo-Downloader")
+	h, _, _ := procFindWindowW.Call(uintptr(unsafe.Pointer(classe)), uintptr(unsafe.Pointer(titre)))
+	return h
+}
+
 // iconeFenetre donne à la fenêtre l'icône contenue dans le .exe. Wails la cherche sous
 // l'identifiant 3, absent de notre ressource : sans cet appel, la barre des tâches
 // affiche l'icône du .exe gardée en cache par Windows (l'ancien logo).
@@ -47,10 +56,9 @@ func iconeFenetre(ctx context.Context) {
 		return
 	}
 	chemin, _ := windows.UTF16PtrFromString(exe)
-	titre, _ := windows.UTF16PtrFromString("Turbo-Downloader")
 	var grande, petite uintptr
 	procExtractIconEx.Call(uintptr(unsafe.Pointer(chemin)), 0, uintptr(unsafe.Pointer(&grande)), uintptr(unsafe.Pointer(&petite)), 1)
-	if hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titre))); hwnd != 0 {
+	if hwnd := fenetrePrincipale(); hwnd != 0 {
 		if grande != 0 {
 			procSendMessageW.Call(hwnd, wmSetIcon, iconBig, grande)
 		}
@@ -65,8 +73,7 @@ func (a *App) premierPlan() {
 	wr.WindowShow(a.ctx)
 	// Toujours visible un court instant : passe devant le navigateur même si le focus est refusé
 	wr.WindowSetAlwaysOnTop(a.ctx, true)
-	titre, _ := windows.UTF16PtrFromString("Turbo-Downloader")
-	if hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titre))); hwnd != 0 {
+	if hwnd := fenetrePrincipale(); hwnd != 0 {
 		procKeybdEvent.Call(vkMenu, 0, 0, 0)
 		procKeybdEvent.Call(vkMenu, 0, keyeventfKeyUp, 0)
 		procSetForegroundWindow.Call(hwnd)

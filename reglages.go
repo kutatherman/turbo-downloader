@@ -24,7 +24,19 @@ type Reglages struct {
 	MaxSimultanes int    `json:"maxSimultanes"`
 	FichierExiste string `json:"fichierExiste"` // "actualiser", "renommer" ou "ecraser"
 	Theme         string `json:"theme"`         // "systeme", "clair" ou "sombre"
-	Palette       string `json:"palette"`       // "violet", "emeraude", "ocre" ou "graphite"
+	Langue        string `json:"langue"`        // "" (celle de Windows), "fr" ou "en"
+	Ranger        bool   `json:"ranger"`        // sous-dossiers par type (Vidéos, Musique…)
+	MajAuto       bool   `json:"majAuto"`       // rechercher les mises à jour (application et yt-dlp)
+	ZoneNotif     bool   `json:"zoneNotif"`     // la croix réduit près de l'horloge au lieu de quitter
+
+	// Programmation, plafond de données, action de fin de file
+	ProgActive   bool   `json:"progActive"`
+	ProgDebut    string `json:"progDebut"` // « 23:00 »
+	ProgFin      string `json:"progFin"`   // « 06:00 »
+	PlafondActif bool   `json:"plafondActif"`
+	PlafondMo    int    `json:"plafondMo"`
+	FinAction    string `json:"finAction"` // "rien", "veille" ou "eteindre" (une seule fois)
+	Palette      string `json:"palette"`   // "violet", "emeraude", "ocre" ou "graphite"
 
 	// Vitesse : trois modes réglables, comme un variateur (0 = illimité)
 	ModeVitesse    string `json:"modeVitesse"` // "bas", "moyen" ou "haut"
@@ -96,6 +108,12 @@ func reglagesParDefaut() Reglages {
 		FichierExiste:    "actualiser",
 		Theme:            "systeme",
 		Palette:          "violet",
+		MajAuto:          true,
+		ZoneNotif:        true,
+		ProgDebut:        "23:00",
+		ProgFin:          "06:00",
+		PlafondMo:        2048,
+		FinAction:        "rien",
 		ModeVitesse:      "haut",
 		VitesseBasKo:     256,
 		VitesseMoyenKo:   4096,

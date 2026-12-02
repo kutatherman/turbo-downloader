@@ -58,9 +58,11 @@ func etatOutils() EtatOutils {
 	return EtatOutils{Ytdlp: cheminOutil("yt-dlp.exe") != "", Ffmpeg: cheminOutil("ffmpeg.exe") != ""}
 }
 
-// telechargerOutil : téléchargement avec reprise (.part + Range), relancé sur coupure
-func (a *App) telechargerOutil(lien, dest, libelle string) error {
+// telechargerOutil : téléchargement avec reprise (.part + Range), relancé sur coupure ;
+// la progression part vers l'interface par l'évènement evt
+func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 	part := dest + ".part"
+	complet := false
 	for essai := 0; essai < 40; essai++ {
 		req, _ := http.NewRequest("GET", lien, nil)
 		req.Header.Set("User-Agent", uaDefaut)
@@ -75,6 +77,7 @@ func (a *App) telechargerOutil(lien, dest, libelle string) error {
 		}
 		if r.StatusCode == 416 { // déjà complet
 			r.Body.Close()
+			complet = true
 			break
 		}
 		if r.StatusCode != 200 && r.StatusCode != 206 {
@@ -103,7 +106,7 @@ func (a *App) telechargerOutil(lien, dest, libelle string) error {
 				cur += int64(n)
 			}
 			if time.Since(dernier) > 500*time.Millisecond || e != nil {
-				wr.EventsEmit(a.ctx, "outils", map[string]any{"libelle": libelle, "recu": cur, "total": total})
+				wr.EventsEmit(a.ctx, evt, map[string]any{"libelle": libelle, "recu": cur, "total": total})
 				dernier = time.Now()
 			}
 			if e != nil {
@@ -116,9 +119,13 @@ func (a *App) telechargerOutil(lien, dest, libelle string) error {
 		r.Body.Close()
 		f.Close()
 		if errL == nil && (r.ContentLength < 0 || cur >= total) {
+			complet = true
 			break
 		}
 		time.Sleep(3 * time.Second) // coupure : on reprend où on en était
+	}
+	if !complet {
+		return errors.New("connexion trop instable, réessaie plus tard (la partie reçue est gardée)")
 	}
 	os.Remove(dest)
 	return os.Rename(part, dest)
@@ -128,13 +135,13 @@ func (a *App) telechargerOutil(lien, dest, libelle string) error {
 func (a *App) installerOutils() error {
 	os.MkdirAll(dossierOutils(), 0755)
 	if cheminOutil("yt-dlp.exe") == "" {
-		if err := a.telechargerOutil(urlYtdlp, filepath.Join(dossierOutils(), "yt-dlp.exe"), "yt-dlp"); err != nil {
+		if err := a.telechargerOutil(urlYtdlp, filepath.Join(dossierOutils(), "yt-dlp.exe"), "yt-dlp", "outils"); err != nil {
 			return errors.New("yt-dlp : " + err.Error())
 		}
 	}
 	if cheminOutil("ffmpeg.exe") == "" {
 		z := filepath.Join(dossierOutils(), "ffmpeg.zip")
-		if err := a.telechargerOutil(urlFfmpeg, z, "ffmpeg"); err != nil {
+		if err := a.telechargerOutil(urlFfmpeg, z, "ffmpeg", "outils"); err != nil {
 			return errors.New("ffmpeg : " + err.Error())
 		}
 		if err := extraireFfmpeg(z); err != nil {
@@ -370,8 +377,13 @@ type ChoixVideo struct {
 }
 
 func (g *Gestion) ajouterVideo(c ChoixVideo) *DL {
-	if c.Dossier == "" {
+	if c.Dossier == "" || strings.EqualFold(filepath.Clean(c.Dossier), filepath.Clean(lireReglages().Dossier)) {
 		c.Dossier = lireReglages().Dossier
+		ext := ".mp4" // seule l'extension compte pour choisir Vidéos ou Musique
+		if c.Mode == "audio" {
+			ext = ".mp3"
+		}
+		c.Dossier = dossierRange(c.Dossier, ext)
 	}
 	if c.SousDossier != "" {
 		c.Dossier = filepath.Join(c.Dossier, nomFichierSur(c.SousDossier, ""))
@@ -521,7 +533,5 @@ func (g *Gestion) executerVideo(ctx context.Context, d *DL) {
 	})
 	g.apresTelechargement(d)
 	g.maj(d, func(d *DL) { d.Etat, d.Fini = EtatTermine, time.Now().UnixMilli() })
-	if lireReglages().Notifications {
-		g.toast("succes", "Terminé : "+d.Nom)
-	}
+	g.termine(d)
 }

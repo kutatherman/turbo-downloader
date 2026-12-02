@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -18,22 +20,36 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const Version = "2.1.0"
+const Version = "2.2.0"
 
 type App struct {
 	ctx context.Context
 	g   *Gestion
+
+	mu              sync.Mutex
+	majDispo        *InfoMaj      // nouvelle version trouvée sur GitHub
+	annulerFin      chan struct{} // compte à rebours avant veille / arrêt
+	fermetureVoulue atomic.Bool   // vrai : la croix ou « Quitter » ferme vraiment
+	dejaReduite     bool          // la bulle « continue en arrière-plan » n'apparaît qu'une fois
 }
 
-func NewApp() *App { return &App{g: nouvelleGestion()} }
+func NewApp() *App {
+	a := &App{g: nouvelleGestion()}
+	a.g.app = a
+	return a
+}
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.g.ctx = ctx
 	chargerReglages()
+	conso.charger()
 	a.g.charger()
 	go a.g.boucle()
 	a.demarrerCapture()
+	a.demarrerZone()
+	go a.surveillerReseau()
+	go a.verifierMajAuto()
 	a.traiterArguments(os.Args[1:])
 	wr.OnFileDrop(ctx, func(x, y int, chemins []string) { a.deposerFichiers(chemins) })
 }
@@ -83,6 +99,8 @@ func (a *App) shutdown(ctx context.Context) {
 	a.g.sale = true
 	a.g.mu.Unlock()
 	a.g.sauver()
+	conso.sauver()
+	retirerZone()
 }
 
 // Lancement d'une deuxième fois (double-clic sur un .torrent, lien magnet) : on transmet à la fenêtre ouverte
@@ -126,6 +144,7 @@ func (a *App) traiterArguments(args []string) {
 // ---------- Méthodes exposées à l'interface ----------
 
 func (a *App) Version() string               { return Version }
+func (a *App) Langue() string                { return langueEffective() }
 func (a *App) Liste() []DL                   { return a.g.liste() }
 func (a *App) Reglages() Reglages            { return lireReglages() }
 func (a *App) ReglagesDefaut() Reglages      { return reglagesParDefaut() }
@@ -196,14 +215,14 @@ func (a *App) OuvrirDossier(id string)            { ouvrirDansExplorateur(a.g.ch
 func (a *App) OuvrirFichier(id string)            { ouvrirFichier(a.g.chemin(id)) }
 
 func (a *App) ChoisirDossier(depart string) string {
-	d, _ := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: "Choisir le dossier", DefaultDirectory: depart})
+	d, _ := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: tr("Choisir le dossier", "Choose a folder"), DefaultDirectory: depart})
 	return d
 }
 
 func (a *App) ChoisirTorrent() string {
 	f, _ := wr.OpenFileDialog(a.ctx, wr.OpenDialogOptions{
-		Title:   "Choisir un fichier .torrent",
-		Filters: []wr.FileFilter{{DisplayName: "Fichiers torrent (*.torrent)", Pattern: "*.torrent"}},
+		Title:   tr("Choisir un fichier .torrent", "Choose a .torrent file"),
+		Filters: []wr.FileFilter{{DisplayName: tr("Fichiers torrent (*.torrent)", "Torrent files (*.torrent)"), Pattern: "*.torrent"}},
 	})
 	return f
 }
@@ -300,8 +319,8 @@ func (a *App) CurlDisponible() bool         { return cheminCurl() != "" }
 
 func (a *App) ChoisirProgramme() string {
 	f, _ := wr.OpenFileDialog(a.ctx, wr.OpenDialogOptions{
-		Title:   "Choisir un programme",
-		Filters: []wr.FileFilter{{DisplayName: "Programmes (*.exe)", Pattern: "*.exe"}},
+		Title:   tr("Choisir un programme", "Choose a program"),
+		Filters: []wr.FileFilter{{DisplayName: tr("Programmes (*.exe)", "Programs (*.exe)"), Pattern: "*.exe"}},
 	})
 	return f
 }

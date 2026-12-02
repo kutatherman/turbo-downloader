@@ -42,6 +42,16 @@
       <button class="btn icone" id="btnVider" title="Retirer les terminés de la liste">🧹</button>
     </header>
 
+    <!-- Nouvelle version publiée sur GitHub : apparaît en douceur -->
+    <div id="bandeauMaj" class="bandeau" hidden>
+      <span>🎉</span>
+      <span id="majTexte"></span>
+      <span class="espace"></span>
+      <button class="btn lien" id="majNotes">Nouveautés</button>
+      <button class="btn primaire petit" id="majInstaller">Installer maintenant</button>
+      <button class="btn petit" id="majPlusTard">Plus tard</button>
+    </div>
+
     <!-- Liste -->
     <div class="entete-liste">
       <span></span><span>Nom</span><span>Taille</span><span>Progression</span><span>Vitesse</span><span>Restant</span><span>Ajouté</span><span></span>
@@ -57,7 +67,10 @@
     <footer class="etat">
       <span id="etatVitesse">↓ 0 o/s</span>
       <span id="etatActifs">0 actif</span>
+      <span id="etatReseau" class="alerte-etat" hidden>⚠ Hors ligne</span>
+      <button id="etatBlocage" class="alerte-etat" hidden title="Ouvrir la programmation"></button>
       <span class="sep"></span>
+      <span id="etatConso" title="Données téléchargées aujourd'hui"></span>
       <span id="etatProxy"></span>
       <span id="etatCapture"></span>
       <button class="mode-vitesse" id="btnMode" title="Changer le mode de vitesse (Bas / Moyen / Haut)"></button>
@@ -212,6 +225,16 @@
   </footer>
 </dialog>
 
+<!-- Fenêtre : compte à rebours avant veille ou arrêt du PC -->
+<dialog id="dlgFin" class="fenetre petite">
+  <h2 id="finTitre"></h2>
+  <p>Tous les téléchargements sont terminés.</p>
+  <p class="compte" id="finCompte">60</p>
+  <footer>
+    <button class="btn primaire" id="finAnnuler">Annuler</button>
+  </footer>
+</dialog>
+
 <!-- Fenêtre : préférences -->
 <dialog id="dlgPrefs" class="fenetre grande">
   <h2>Préférences</h2>
@@ -224,8 +247,10 @@
       <button class="onglet" data-o="bittorrent">BitTorrent</button>
       <button class="onglet" data-o="debrideur">Débrideur</button>
       <button class="onglet" data-o="apres">Antivirus et automatisation</button>
+      <button class="onglet" data-o="planning">Programmation et données</button>
       <button class="onglet" data-o="notifs">Notifications et veille</button>
-      <button class="onglet" data-o="apparence">Apparence</button>
+      <button class="onglet" data-o="apparence">Apparence et langue</button>
+      <button class="onglet" data-o="maj">Mises à jour</button>
     </nav>
     <div class="pages">
       <section data-p="general">
@@ -240,6 +265,8 @@
           <label class="choix"><input type="radio" name="pExiste" value="renommer"> <b>Renommer</b> : nouveau téléchargement à part (« fichier (1).zip »)</label>
           <label class="choix"><input type="radio" name="pExiste" value="ecraser"> <b>Remplacer</b> : nouveau téléchargement qui écrase l'ancien fichier</label>
         </fieldset>
+        <label class="choix"><input type="checkbox" id="pRanger"> Ranger les fichiers par type dans des sous-dossiers (Vidéos, Musique, Images, Documents, Archives, Programmes)</label>
+        <label class="choix"><input type="checkbox" id="pZone"> La croix ferme la fenêtre mais garde l'application près de l'horloge (les téléchargements continuent)</label>
         <div class="encadre">
           <b>Torrents : application par défaut</b>
           <p class="aide" id="pDefautEtat">…</p>
@@ -348,6 +375,44 @@
         </label>
       </section>
 
+      <section data-p="planning" hidden>
+        <fieldset><legend>Programmation</legend>
+          <label class="choix"><input type="checkbox" id="pProg"> Télécharger seulement dans cette plage horaire (forfait nuit, heures creuses)</label>
+          <div class="ligne-heures">
+            <label>De <input id="pProgDebut" type="time"></label>
+            <label>à <input id="pProgFin" type="time"></label>
+          </div>
+          <p class="aide">En dehors de la plage, les téléchargements attendent et reprennent seuls à l'heure du début.</p>
+        </fieldset>
+        <fieldset><legend>Plafond de données</legend>
+          <label class="choix"><input type="checkbox" id="pPlafond"> Arrêter quand la quantité du jour est atteinte</label>
+          <label class="champ">Plafond par jour (Mo)
+            <input id="pPlafondMo" type="number" min="1" step="256">
+          </label>
+          <p class="aide" id="pConso"></p>
+        </fieldset>
+        <fieldset><legend>Quand toute la file est terminée (une seule fois)</legend>
+          <label class="choix"><input type="radio" name="pFin" value="rien"> Ne rien faire</label>
+          <label class="choix"><input type="radio" name="pFin" value="veille"> Mettre le PC en veille</label>
+          <label class="choix"><input type="radio" name="pFin" value="eteindre"> Éteindre le PC</label>
+          <p class="aide">Tu as 60 secondes pour annuler. Le choix revient ensuite à « Ne rien faire ».</p>
+        </fieldset>
+      </section>
+
+      <section data-p="maj" hidden>
+        <label class="choix"><input type="checkbox" id="pMajAuto"> Rechercher les mises à jour automatiquement (application et outils vidéo)</label>
+        <div class="encadre">
+          <b>Turbo-Downloader</b>
+          <p class="aide" id="pMajVersion"></p>
+          <div class="ligne"><button class="btn" id="pMajVerifier">Rechercher une mise à jour</button><span class="aide" id="pMajEtat"></span></div>
+        </div>
+        <div class="encadre">
+          <b>Outils vidéo (yt-dlp)</b>
+          <p class="aide">Les sites vidéo changent souvent : une version de yt-dlp vieille de quelques semaines peut cesser de marcher. Elle est vérifiée chaque semaine.</p>
+          <div class="ligne"><button class="btn" id="pOutilsMaj">Mettre à jour yt-dlp</button><span class="aide" id="pOutilsEtat"></span></div>
+        </div>
+      </section>
+
       <section data-p="notifs" hidden>
         <label class="choix"><input type="checkbox" id="pNotif"> Me signaler les téléchargements terminés</label>
         <label class="choix"><input type="checkbox" id="pNotifErr"> Me signaler les téléchargements échoués</label>
@@ -377,7 +442,7 @@
             <li>Dans la page des extensions qui s'ouvre, active le <b>Mode développeur</b> (en haut à droite).</li>
             <li>Clique sur <b>Charger l'extension non empaquetée</b>.</li>
             <li>Dans la fenêtre de choix, fais <b>Ctrl+V</b> puis <b>Entrée</b> : le chemin du dossier est déjà copié.</li>
-            <li><b>Firefox</b> : l'extension doit être signée (gratuit) sur addons.mozilla.org, puis installée depuis le fichier .xpi obtenu.</li>
+            <li><b>Firefox</b> : installe l'extension depuis addons.mozilla.org.</li>
           </ol>
           <button class="btn" id="pExtensions">Ouvrir le dossier des extensions</button>
         </div>
@@ -396,6 +461,13 @@
           <label class="choix"><input type="radio" name="pTheme" value="clair"> Clair</label>
           <label class="choix"><input type="radio" name="pTheme" value="sombre"> Sombre</label>
         </fieldset>
+        <label class="champ">Langue / Language
+          <select id="pLangue">
+            <option value="">Comme Windows / Same as Windows</option>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+          </select>
+        </label>
       </section>
     </div>
   </div>
@@ -409,6 +481,7 @@
 
 <div id="depot" class="depot"><div>⇩ Dépose ici un fichier .torrent ou une liste de liens</div></div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

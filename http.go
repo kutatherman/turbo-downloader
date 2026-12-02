@@ -338,15 +338,16 @@ func (g *Gestion) executerHTTP(ctx context.Context, d *DL) {
 	})
 	g.apresTelechargement(d) // antivirus et automatisation
 	g.maj(d, func(d *DL) { d.Etat, d.Fini = EtatTermine, time.Now().UnixMilli() })
-	if lireReglages().Notifications {
-		g.toast("succes", "Terminé : "+d.Nom)
-	}
+	g.termine(d)
 }
 
 func (g *Gestion) erreur(d *DL, msg string) {
 	g.maj(d, func(d *DL) { d.Etat, d.Message, d.Vitesse = EtatErreur, msg, 0 })
 	if lireReglages().NotifErreurs {
 		g.toast("erreur", d.Nom+" : "+msg)
+		if g.app != nil {
+			g.app.notifier(tr("Échec du téléchargement", "Download failed"), d.Nom+" : "+msg)
+		}
 	}
 }
 

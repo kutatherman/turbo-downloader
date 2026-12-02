@@ -15,7 +15,7 @@ let reglages = null;
 // ---------- Formatage ----------
 function taille(o) {
   if (o == null || o < 0) return "—";
-  const u = ["o", "Ko", "Mo", "Go", "To"];
+  const u = LANGUE === "en" ? ["B", "KB", "MB", "GB", "TB"] : ["o", "Ko", "Mo", "Go", "To"];
   let i = 0;
   while (o >= 1024 && i < u.length - 1) { o /= 1024; i++; }
   return (i === 0 ? o : o.toFixed(o < 10 ? 2 : 1)) + " " + u[i];
@@ -27,9 +27,9 @@ function duree(s) {
   return Math.floor(s / 3600) + " h " + String(Math.floor((s % 3600) / 60)).padStart(2, "0");
 }
 function date(ms) {
-  const d = new Date(ms), auj = new Date();
-  if (d.toDateString() === auj.toDateString()) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  const d = new Date(ms), auj = new Date(), loc = LANGUE === "en" ? "en-GB" : "fr-FR";
+  if (d.toDateString() === auj.toDateString()) return d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString(loc, { day: "numeric", month: "short" });
 }
 const libelleEtat = { attente: "En attente", encours: "En cours", pause: "En pause", verification: "Vérification", termine: "Terminé", erreur: "Erreur" };
 
@@ -547,6 +547,14 @@ function remplirPrefs(r) {
   $("#pSon").checked = r.son; $("#pVeille").checked = r.empecherVeille;
   $$('[name="pTheme"]').forEach((x) => (x.checked = x.value === r.theme));
   $$('[name="pPalette"]').forEach((x) => (x.checked = x.value === r.palette));
+  $("#pLangue").value = r.langue || "";
+  $("#pRanger").checked = r.ranger; $("#pZone").checked = r.zoneNotif; $("#pMajAuto").checked = r.majAuto;
+  $("#pProg").checked = r.progActive; $("#pProgDebut").value = r.progDebut || "23:00"; $("#pProgFin").value = r.progFin || "06:00";
+  $("#pPlafond").checked = r.plafondActif; $("#pPlafondMo").value = r.plafondMo || 2048;
+  $$('[name="pFin"]').forEach((x) => (x.checked = x.value === (r.finAction || "rien")));
+  App().Consommation().then((c) => ($("#pConso").textContent = "Aujourd'hui : " + taille(c.octets) + " téléchargés"));
+  App().Version().then((v) => ($("#pMajVersion").textContent = "Version installée : " + v));
+  $("#pMajEtat").textContent = $("#pOutilsEtat").textContent = "";
   majEtatDefaut();
   App().CurlDisponible().then((ok) => ($("#pCurlEtat").textContent = ok
     ? "✔ curl est disponible sur ce PC (fourni avec Windows) : rien à installer."
@@ -616,6 +624,10 @@ function lirePrefs() {
     captureTailleMinMo: Math.max(0, parseInt($("#pTailleMin").value, 10) || 0),
     captureIgnorer: $("#pIgnorer").value.trim(),
     theme: val("pTheme"),
+    langue: $("#pLangue").value, ranger: $("#pRanger").checked, zoneNotif: $("#pZone").checked, majAuto: $("#pMajAuto").checked,
+    progActive: $("#pProg").checked, progDebut: $("#pProgDebut").value || "23:00", progFin: $("#pProgFin").value || "06:00",
+    plafondActif: $("#pPlafond").checked, plafondMo: Math.max(1, nombre("#pPlafondMo")),
+    finAction: val("pFin") || "rien",
   });
 }
 
@@ -672,7 +684,9 @@ $("#pValider").addEventListener("click", async () => {
   const r = lirePrefs();
   try {
     await App().EnregistrerReglages(r);
+    const langueChangee = (r.langue || "") !== (reglages.langue || "");
     reglages = r;
+    if (langueChangee) return location.reload(); // l'interface se redessine dans la nouvelle langue
     appliquerTheme(r.theme, r.palette);
     majBarreEtat();
     majMode();
@@ -723,8 +737,89 @@ document.addEventListener("paste", (e) => {
   if (/^(https?:|magnet:)/i.test(t)) ouvrirAjouter(t);
 });
 
+// ---------- Mises à jour ----------
+let infoMaj = null;
+function afficherMaj(m) {
+  infoMaj = m;
+  $("#majTexte").textContent = `Turbo-Downloader ${m.version} est disponible.`;
+  $("#majInstaller").disabled = false;
+  const b = $("#bandeauMaj");
+  b.classList.toggle("sortie", false);
+  b.hidden = false;
+}
+$("#majInstaller").addEventListener("click", () => {
+  $("#majInstaller").disabled = true;
+  $("#majTexte").textContent = "Téléchargement de la mise à jour…";
+  App().InstallerMiseAJour();
+});
+$("#majPlusTard").addEventListener("click", () => {
+  const b = $("#bandeauMaj");
+  b.classList.toggle("sortie", true);
+  setTimeout(() => (b.hidden = true), 250);
+});
+$("#majNotes").addEventListener("click", () => App().OuvrirLien("https://github.com/kutatherman/turbo-downloader/releases/latest"));
+$("#pMajVerifier").addEventListener("click", async () => {
+  $("#pMajEtat").textContent = "Recherche…";
+  try {
+    const m = await App().VerifierMiseAJour();
+    if (m) {
+      $("#pMajEtat").textContent = `Version ${m.version} disponible : voir le bandeau en haut de la liste.`;
+      afficherMaj(m);
+    } else {
+      $("#pMajEtat").textContent = "✔ Tu as la dernière version.";
+    }
+  } catch (e) {
+    $("#pMajEtat").textContent = "Recherche impossible : " + e;
+  }
+});
+$("#pOutilsMaj").addEventListener("click", async () => {
+  const b = $("#pOutilsMaj");
+  b.disabled = true;
+  $("#pOutilsEtat").textContent = "Vérification…";
+  try {
+    $("#pOutilsEtat").textContent = await App().MettreAJourOutils();
+  } catch (e) {
+    $("#pOutilsEtat").textContent = "Échec : " + e;
+  } finally {
+    b.disabled = false;
+  }
+});
+
+// ---------- Données du jour, programmation, fin de file ----------
+async function majConso() {
+  const c = await App().Consommation();
+  const plafond = reglages && reglages.plafondActif ? " / " + taille(reglages.plafondMo * 1048576) : "";
+  $("#etatConso").textContent = "Aujourd'hui : " + taille(c.octets) + plafond;
+}
+$("#etatBlocage").addEventListener("click", () => {
+  remplirPrefs(reglages);
+  $("#dlgPrefs").showModal();
+  $('.onglet[data-o="planning"]').click();
+});
+
+// Veille ou arrêt du PC : 60 s pour annuler
+let minuteurFin = null;
+function compteARebours(action) {
+  let reste = 60;
+  $("#finTitre").textContent = action === "veille" ? "Mise en veille du PC" : "Arrêt du PC";
+  $("#finCompte").textContent = reste;
+  $("#dlgFin").showModal();
+  clearInterval(minuteurFin);
+  minuteurFin = setInterval(() => {
+    $("#finCompte").textContent = --reste;
+    if (reste <= 0) clearInterval(minuteurFin);
+  }, 1000);
+}
+$("#finAnnuler").addEventListener("click", () => {
+  App().AnnulerFin();
+  clearInterval(minuteurFin);
+  $("#dlgFin").close();
+  toast("Action annulée : le PC reste allumé", "succes");
+});
+
 // ---------- Démarrage ----------
 async function demarrer() {
+  definirLangue(await App().Langue());
   reglages = await App().Reglages();
   appliquerTheme(reglages.theme, reglages.palette);
   majBarreEtat();
@@ -762,6 +857,34 @@ async function demarrer() {
     $("#viBarre div").style.width = pc + "%";
     $("#viProgres").textContent = `${p.libelle} : ${taille(p.recu)} / ${taille(p.total)} (${pc} %)`;
   });
+  // Nouvelle version sur GitHub : bandeau en haut de la liste
+  window.runtime.EventsOn("majApp", afficherMaj);
+  window.runtime.EventsOn("majProgres", (p) => {
+    if (p.erreur) {
+      $("#majInstaller").disabled = false;
+      $("#majTexte").textContent = "Échec : " + p.erreur;
+      return toast("Mise à jour : " + p.erreur, "erreur");
+    }
+    if (p.fini) return ($("#majTexte").textContent = "Installation de la nouvelle version…");
+    const pc = p.total > 0 ? Math.round((p.recu / p.total) * 100) : 0;
+    $("#majTexte").textContent = `Téléchargement de la mise à jour : ${taille(p.recu)} / ${taille(p.total)} (${pc} %)`;
+  });
+  window.runtime.EventsOn("outilsMaj", (p) => {
+    const pc = p.total > 0 ? Math.round((p.recu / p.total) * 100) : 0;
+    $("#pOutilsEtat").textContent = `${p.libelle} : ${pc} %`;
+  });
+  // Connexion perdue ou revenue
+  window.runtime.EventsOn("reseau", (ok) => ($("#etatReseau").hidden = ok));
+  // Programmation ou plafond : les téléchargements attendent
+  window.runtime.EventsOn("blocage", (raison) => {
+    $("#etatBlocage").hidden = !raison;
+    $("#etatBlocage").textContent = "⏸ " + raison;
+  });
+  // Réglages changés par le moteur (action de fin remise à « rien »)
+  window.runtime.EventsOn("reglages", (r) => (reglages = r));
+  window.runtime.EventsOn("finFile", compteARebours);
+  majConso();
+  setInterval(majConso, 5000);
   window.runtime.EventsOn("capture", (c) => {
     if ($("#dlgAjouter").open) {
       $("#ajLiens").value += "\n" + c.url; // plusieurs captures à la suite : on cumule

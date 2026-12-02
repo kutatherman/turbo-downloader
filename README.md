@@ -25,11 +25,18 @@ un téléchargement coupé reprend toujours là où il s'était arrêté, jamais
 - **Torrents et liens magnet**, avec passage possible par un service en ligne (TorBox, Real-Debrid, AllDebrid) quand le réseau bloque le pair-à-pair.
 - **Limites de vitesse** (Bas / Moyen / Haut), téléchargements simultanés réglables.
 - **Après le téléchargement** : analyse antivirus (Microsoft Defender ou autre), lancement d'un programme.
-- 4 palettes de couleurs, mode clair / sombre, interface adaptée aux petites fenêtres.
+- **Programmation** (forfait nuit, heures creuses) et **plafond de données par jour**, compteur des Mo consommés.
+- **Relance automatique** des téléchargements en erreur dès que la connexion revient.
+- **Veille ou arrêt du PC** quand toute la file est terminée (60 s pour annuler).
+- **Mises à jour automatiques** de l'application et de yt-dlp.
+- **Icône près de l'horloge** et notifications Windows : la fenêtre se ferme, les téléchargements continuent.
+- **Rangement automatique** par type (Vidéos, Musique, Documents…).
+- Interface en **français et en anglais**, 4 palettes de couleurs, mode clair / sombre, interface adaptée aux petites fenêtres.
 
 ## Installation
 
 Télécharge `Turbo-Downloader-Setup.exe` dans les [Releases](../../releases), puis lance-le.
+Sans installation : `Turbo-Downloader-portable.zip` (à décompresser, par exemple sur une clé USB).
 L'installateur propose d'ouvrir les fichiers `.torrent` et les liens magnet avec l'application,
 et de préparer l'extension pour Chrome ou Edge.
 
@@ -74,9 +81,12 @@ resumes where it stopped, never from zero.
 verification (size, MD5, SHA-256), HTTP/SOCKS proxy with authentication, download capture from
 Chrome, Edge and Firefox, page analysis, web page videos (quality, audio only, subtitles, playlists,
 powered by yt-dlp), torrents and magnet links with optional online services when peer-to-peer is
-blocked, speed limits, antivirus scan after download, light / dark themes.
+blocked, speed limits, antivirus scan after download, scheduling (night plans) and daily data cap,
+automatic retry when the connection comes back, sleep or shutdown when the queue is done, automatic
+updates, tray icon with Windows notifications, sorting by file type, French and English interface,
+light / dark themes.
 
-**Install**: get `Turbo-Downloader-Setup.exe` from the [Releases](../../releases). If Windows shows
+**Install**: get `Turbo-Downloader-Setup.exe` (or the portable `Turbo-Downloader-portable.zip`) from the [Releases](../../releases). If Windows shows
 "Windows protected your PC", click **More info** → **Run anyway** (the program is not code-signed yet).
 
 **Build**: Go 1.27+, then
