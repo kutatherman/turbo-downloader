@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "name": "Turbo-Downloader — capture",
+  "version": "2.1.0",
+  "description": "Envoie les téléchargements de Firefox vers l'application Turbo-Downloader (reprise après coupure, connexions multiples, vérification).",
+  "permissions": ["downloads", "cookies", "storage", "contextMenus", "<all_urls>", "http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"] },
+  "browser_action": { "default_popup": "popup.html", "default_icon": { "16": "icone-16.png", "48": "icone-48.png" } },
+  "icons": { "48": "icone-48.png", "128": "icone-128.png" },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "capture@turbo-downloader",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    },
+    "gecko_android": { "strict_min_version": "142.0" }
+  }
+}

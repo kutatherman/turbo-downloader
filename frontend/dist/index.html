@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo-Downloader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="appli">
+
+  <!-- Barre latérale : filtres -->
+  <aside class="cote">
+    <div class="marque"><img src="logo.png" alt=""><span>Turbo-Downloader</span></div>
+    <nav id="filtres">
+      <button class="filtre actif" data-f="tous"><span class="ico">▤</span>Tous<b data-n="tous">0</b></button>
+      <button class="filtre" data-f="encours"><span class="ico">↓</span>En cours<b data-n="encours">0</b></button>
+      <button class="filtre" data-f="termine"><span class="ico">✓</span>Terminés<b data-n="termine">0</b></button>
+      <button class="filtre" data-f="pause"><span class="ico">❚❚</span>En pause<b data-n="pause">0</b></button>
+      <button class="filtre" data-f="erreur"><span class="ico">!</span>Erreurs<b data-n="erreur">0</b></button>
+      <button class="filtre" data-f="torrent"><span class="ico">⇅</span>Torrents<b data-n="torrent">0</b></button>
+      <button class="filtre" data-f="video"><span class="ico">▶</span>Vidéo Tube<b data-n="video">0</b></button>
+    </nav>
+    <div class="espace"></div>
+    <button class="filtre" id="btnDebrideur"><span class="ico">⚡</span>Débrideur</button>
+    <button class="filtre" id="btnPrefs"><span class="ico">⚙</span>Préférences</button>
+    <div class="version" id="version"></div>
+  </aside>
+
+  <main class="principal">
+    <!-- Barre d'outils -->
+    <header class="outils">
+      <button class="btn primaire" id="btnAjouter">＋ Ajouter</button>
+      <button class="btn" id="btnTorrent">⇅ Torrent</button>
+      <button class="btn" id="btnVideo">▶ Vidéo YouTube</button>
+      <div class="recherche"><input id="recherche" type="search" placeholder="Rechercher dans les téléchargements…"></div>
+      <label class="simult" title="Nombre de téléchargements en même temps">Simultanés
+        <select id="selSimult"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+      </label>
+      <button class="btn icone" id="btnToutReprendre" title="Tout reprendre">▶</button>
+      <button class="btn icone" id="btnToutPause" title="Tout mettre en pause">❚❚</button>
+      <button class="btn icone" id="btnVider" title="Retirer les terminés de la liste">🧹</button>
+    </header>
+
+    <!-- Liste -->
+    <div class="entete-liste">
+      <span></span><span>Nom</span><span>Taille</span><span>Progression</span><span>Vitesse</span><span>Restant</span><span>Ajouté</span><span></span>
+    </div>
+    <section id="liste" class="liste"></section>
+    <div id="vide" class="vide">
+      <img src="logo.png" alt="">
+      <h2>Aucun téléchargement</h2>
+      <p>Clique sur <b>＋ Ajouter</b> pour coller un ou plusieurs liens, ou lance un téléchargement depuis Chrome, Edge ou Firefox.</p>
+    </div>
+
+    <!-- Barre d'état -->
+    <footer class="etat">
+      <span id="etatVitesse">↓ 0 o/s</span>
+      <span id="etatActifs">0 actif</span>
+      <span class="sep"></span>
+      <span id="etatProxy"></span>
+      <span id="etatCapture"></span>
+      <button class="mode-vitesse" id="btnMode" title="Changer le mode de vitesse (Bas / Moyen / Haut)"></button>
+    </footer>
+  </main>
+</div>
+
+<!-- Menu clic droit -->
+<div id="menu" class="menu" hidden>
+  <button data-a="ouvrir">Ouvrir le fichier</button>
+  <button data-a="dossier">Ouvrir le dossier</button>
+  <hr>
+  <button data-a="pause">Mettre en pause</button>
+  <button data-a="reprendre">Reprendre</button>
+  <button data-a="lien">Changer le lien…</button>
+  <button data-a="debrider">⚡ Débrider ce torrent</button>
+  <button data-a="copier">Copier le lien</button>
+  <hr>
+  <button data-a="retirer">Retirer de la liste</button>
+  <button data-a="effacer" class="danger">Supprimer avec les fichiers…</button>
+</div>
+
+<!-- Fenêtre : ajouter -->
+<dialog id="dlgAjouter" class="fenetre">
+  <h2>Ajouter des téléchargements</h2>
+  <p class="aide">Colle un ou plusieurs liens (un par ligne) : fichiers directs, liens magnet, ou l'adresse d'une page à analyser.</p>
+  <textarea id="ajLiens" rows="5" placeholder="https://…&#10;magnet:?xt=…"></textarea>
+  <div class="ligne">
+    <button class="btn" id="ajAnalyser">🔍 Analyser la page (1er lien)</button>
+    <span class="aide" id="ajInfo"></span>
+  </div>
+  <div id="ajTrouves" class="trouves" hidden>
+    <div class="ligne"><b>Fichiers trouvés sur la page</b><span class="espace"></span>
+      <button class="btn lien" id="ajTout">Tout cocher</button><button class="btn lien" id="ajRien">Tout décocher</button></div>
+    <div id="ajTrouvesListe"></div>
+  </div>
+  <label class="champ">Enregistrer dans
+    <div class="ligne"><input id="ajDossier"><button class="btn" id="ajParcourir">Parcourir…</button></div>
+  </label>
+  <footer>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn primaire" id="ajValider">Télécharger</button>
+  </footer>
+</dialog>
+
+<!-- Fenêtre : torrent -->
+<dialog id="dlgTorrent" class="fenetre">
+  <h2>Ajouter un torrent</h2>
+  <p class="aide">Colle un lien magnet, ou choisis un fichier .torrent.</p>
+  <textarea id="toMagnet" rows="3" placeholder="magnet:?xt=urn:btih:…"></textarea>
+  <div class="ligne"><button class="btn" id="toFichier">📄 Choisir un fichier .torrent…</button><span class="aide" id="toNom"></span></div>
+  <label class="champ">Enregistrer dans
+    <div class="ligne"><input id="toDossier"><button class="btn" id="toParcourir">Parcourir…</button></div>
+  </label>
+  <!-- Visible seulement si un débrideur est configuré : l'utilisateur choisit à chaque fois -->
+  <fieldset id="toMethode" hidden><legend>Méthode de téléchargement</legend>
+    <label class="choix"><input type="radio" name="toMeth" value="bt" checked> BitTorrent direct (depuis les autres utilisateurs)</label>
+    <label class="choix"><input type="radio" name="toMeth" value="debrideur"> ⚡ Débrideur (le service télécharge, puis lien direct par le proxy)</label>
+  </fieldset>
+  <footer>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn primaire" id="toValider">Télécharger</button>
+  </footer>
+</dialog>
+
+<!-- Fenêtre : vidéo YouTube (yt-dlp) -->
+<dialog id="dlgVideo" class="fenetre">
+  <h2>Télécharger une vidéo</h2>
+  <!-- Outils absents : installation en un clic -->
+  <div id="viOutils" class="encadre" hidden>
+    <b>Première utilisation : installer les outils vidéo</b>
+    <p class="aide">yt-dlp (lecture des vidéos YouTube et de 1 800 autres sites) et ffmpeg (assemblage image + son,
+      conversion MP3). Gratuits, environ 160 Mo, téléchargés une seule fois, avec reprise en cas de coupure.</p>
+    <button class="btn primaire" id="viInstaller">Installer les outils vidéo</button>
+    <div class="barre-outils" id="viBarre" hidden><div></div></div>
+    <p class="aide" id="viProgres"></p>
+  </div>
+  <div id="viCorps">
+    <p class="aide">Colle le lien d'une vidéo ou d'une playlist YouTube, puis clique sur Analyser.</p>
+    <div class="ligne"><input id="viLien" placeholder="https://www.youtube.com/watch?v=…"><button class="btn" id="viAnalyser">Analyser</button></div>
+    <!-- Pendant l'analyse : barre animée, temps écoulé et étape en cours -->
+    <div id="viAttente" class="attente" hidden>
+      <div class="barre-infinie"><div></div></div>
+      <p class="aide" id="viEtape"></p>
+    </div>
+    <div id="viInfo" class="carte-video" hidden>
+      <img id="viMini" alt="">
+      <div>
+        <b id="viTitre"></b><p class="aide" id="viDetail"></p>
+        <!-- Vidéo ouverte depuis une playlist ou un Mix : la playlist est proposée à part -->
+        <button class="btn petit" id="viVoirListe" hidden>Voir la playlist entière…</button>
+      </div>
+    </div>
+    <!-- Playlist : cocher les vidéos voulues -->
+    <div id="viListeBloc" hidden>
+      <div class="ligne-liste">
+        <span id="viCompte"></span>
+        <button class="btn petit" id="viTout">Tout cocher</button>
+        <button class="btn petit" id="viRien">Tout décocher</button>
+      </div>
+      <div class="liste-playlist" id="viListe"></div>
+    </div>
+    <div id="viChoix" hidden>
+      <div class="grille-video">
+        <fieldset><legend>Type</legend>
+          <label class="choix"><input type="radio" name="viMode" value="video" checked> Vidéo</label>
+          <label class="choix"><input type="radio" name="viMode" value="audio"> Audio seulement</label>
+        </fieldset>
+        <label class="champ" id="viQualiteBloc">Qualité<select id="viQualite"></select></label>
+        <label class="champ">Format<select id="viFormat"></select></label>
+        <label class="champ" id="viDebitBloc" hidden>Débit MP3
+          <select id="viDebit">
+            <option value="320">320 kbit/s (meilleur)</option>
+            <option value="256">256 kbit/s</option>
+            <option value="192" selected>192 kbit/s (recommandé)</option>
+            <option value="128">128 kbit/s (fichier léger)</option>
+            <option value="96">96 kbit/s</option>
+            <option value="0">Variable (qualité maximale)</option>
+          </select>
+        </label>
+      </div>
+      <label class="choix" id="viSousBloc"><input type="checkbox" id="viSous"> Sous-titres (français et anglais, intégrés à la vidéo)</label>
+      <label class="champ">Enregistrer dans
+        <div class="ligne"><input id="viDossier"><button class="btn" id="viParcourir">Parcourir…</button></div>
+      </label>
+    </div>
+  </div>
+  <footer>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn primaire" id="viValider" disabled>Télécharger</button>
+  </footer>
+</dialog>
+
+<!-- Fenêtre : changer le lien -->
+<dialog id="dlgLien" class="fenetre petite">
+  <h2>Changer le lien</h2>
+  <p class="aide">Colle un nouveau lien vers le même fichier. La partie déjà téléchargée est conservée.</p>
+  <textarea id="liNouveau" rows="3"></textarea>
+  <footer>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn primaire" id="liValider">Remplacer</button>
+  </footer>
+</dialog>
+
+<!-- Fenêtre : confirmation -->
+<dialog id="dlgConfirmer" class="fenetre petite">
+  <h2 id="coTitre"></h2>
+  <p id="coTexte"></p>
+  <footer>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn danger" id="coValider">Confirmer</button>
+  </footer>
+</dialog>
+
+<!-- Fenêtre : préférences -->
+<dialog id="dlgPrefs" class="fenetre grande">
+  <h2>Préférences</h2>
+  <div class="prefs">
+    <nav class="onglets">
+      <button class="onglet actif" data-o="general">Général</button>
+      <button class="onglet" data-o="reseau">Réseau et proxy</button>
+      <button class="onglet" data-o="vitesse">Vitesse et moteur</button>
+      <button class="onglet" data-o="navigateurs">Navigateurs</button>
+      <button class="onglet" data-o="bittorrent">BitTorrent</button>
+      <button class="onglet" data-o="debrideur">Débrideur</button>
+      <button class="onglet" data-o="apres">Antivirus et automatisation</button>
+      <button class="onglet" data-o="notifs">Notifications et veille</button>
+      <button class="onglet" data-o="apparence">Apparence</button>
+    </nav>
+    <div class="pages">
+      <section data-p="general">
+        <label class="champ">Dossier de téléchargement par défaut
+          <div class="ligne"><input id="pDossier"><button class="btn" id="pParcourir">Parcourir…</button></div>
+        </label>
+        <label class="champ">Téléchargements simultanés (1 à 10)
+          <input id="pSimultanes" type="number" min="1" max="10">
+        </label>
+        <fieldset><legend>Si le fichier existe déjà</legend>
+          <label class="choix"><input type="radio" name="pExiste" value="actualiser"> <b>Réactualiser</b> : si ce fichier est déjà en cours ou bloqué, le nouveau lien remplace l'ancien et le téléchargement reprend où il en était (recommandé)</label>
+          <label class="choix"><input type="radio" name="pExiste" value="renommer"> <b>Renommer</b> : nouveau téléchargement à part (« fichier (1).zip »)</label>
+          <label class="choix"><input type="radio" name="pExiste" value="ecraser"> <b>Remplacer</b> : nouveau téléchargement qui écrase l'ancien fichier</label>
+        </fieldset>
+        <div class="encadre">
+          <b>Torrents : application par défaut</b>
+          <p class="aide" id="pDefautEtat">…</p>
+          <button class="btn" id="pDefaut">Ouvrir les .torrent et les liens magnet avec Turbo-Downloader</button>
+        </div>
+      </section>
+
+      <section data-p="reseau" hidden>
+        <fieldset><legend>Proxy</legend>
+          <label class="choix"><input type="radio" name="pProxy" value="systeme"> Proxy système (celui de Windows)</label>
+          <label class="choix"><input type="radio" name="pProxy" value="aucun"> Pas de proxy</label>
+          <label class="choix"><input type="radio" name="pProxy" value="manuel"> Configurer manuellement</label>
+        </fieldset>
+        <div id="pManuel" class="grille-proxy">
+          <span></span><b>Adresse</b><b>Port</b>
+          <span>HTTP</span><input id="pHttpHote" placeholder="ex. 172.19.0.1"><input id="pHttpPort" class="port" placeholder="8080" maxlength="5">
+          <span>SOCKS5</span><input id="pSocksHote" placeholder="facultatif"><input id="pSocksPort" class="port" placeholder="1080" maxlength="5">
+          <span>Identifiant</span><input id="pUser" placeholder="si le proxy en demande un"><span></span>
+          <span>Mot de passe</span><span class="secret"><input id="pMdp" type="password"><button type="button" class="oeil" title="Afficher">👁</button></span><span></span>
+        </div>
+        <div class="ligne"><button class="btn" id="pDetecter">Détecter le proxy du PC</button><span class="aide" id="pDetecte"></span></div>
+        <p class="aide">Le mot de passe est chiffré par Windows : seul ton compte peut le relire. Les torrents ne passent pas par le proxy.</p>
+      </section>
+
+      <section data-p="vitesse" hidden>
+        <p class="aide">Trois modes de vitesse, à basculer d'un clic en bas à droite de la fenêtre. Valeurs en Ko/s, 0 = illimitée.</p>
+        <div class="grille-modes">
+          <span></span><b>Bas</b><b>Moyen</b><b>Haut</b>
+          <span>Vitesse maximale</span>
+          <input id="pVBas" type="number" min="0" step="64"><input id="pVMoyen" type="number" min="0" step="64"><input id="pVHaut" type="number" min="0" step="64">
+        </div>
+        <fieldset><legend>Mode actif</legend>
+          <label class="choix"><input type="radio" name="pMode" value="bas"> Bas — garder la connexion pour le reste</label>
+          <label class="choix"><input type="radio" name="pMode" value="moyen"> Moyen</label>
+          <label class="choix"><input type="radio" name="pMode" value="haut"> Haut — pleine vitesse</label>
+        </fieldset>
+        <fieldset><legend>Moteur de téléchargement</legend>
+          <label class="choix"><input type="radio" name="pMoteur" value="auto"> Automatique : moteur intégré, puis <b>curl</b> après 3 coupures (recommandé)</label>
+          <label class="choix"><input type="radio" name="pMoteur" value="integre"> Moteur intégré uniquement</label>
+          <label class="choix"><input type="radio" name="pMoteur" value="curl"> curl uniquement (le plus robuste sur connexion instable)</label>
+        </fieldset>
+        <p class="aide" id="pCurlEtat"></p>
+        <fieldset><legend>Connexions par fichier</legend>
+          <label>Nombre de connexions simultanées pour un même fichier
+            <select id="pConnexions">
+              <option value="1">1 (une seule)</option><option value="2">2</option><option value="4">4</option>
+              <option value="8">8 (recommandé)</option><option value="12">12</option><option value="16">16</option>
+            </select>
+          </label>
+          <p class="aide">Le fichier est découpé en morceaux téléchargés en même temps, puis recollé. Plus rapide,
+            surtout quand le serveur limite la vitesse de chaque connexion. Utilisé pour les fichiers de plus de 4 Mo
+            sur les serveurs qui l'acceptent ; le moteur « curl uniquement » reste à une connexion.</p>
+        </fieldset>
+      </section>
+
+      <section data-p="bittorrent" hidden>
+        <label class="choix"><input type="checkbox" id="pDht"> Activer DHT pour trouver plus de pairs</label>
+        <label class="choix"><input type="checkbox" id="pPex"> Activer PeX (échange de pairs)</label>
+        <label class="choix"><input type="checkbox" id="pUpnp"> Ouvrir le port automatiquement (UPnP / NAT-PMP)</label>
+        <label class="choix"><input type="checkbox" id="pPartager"> Continuer à partager après la fin du téléchargement</label>
+        <label class="champ">Chiffrement
+          <select id="pChiffrement"><option value="preferer">Préférer le chiffrement</option><option value="exiger">Exiger le chiffrement</option><option value="desactiver">Désactiver</option></select>
+        </label>
+        <label class="champ">Port des connexions entrantes (0 = choisi par Windows)
+          <input id="pPort" type="number" min="0" max="65535">
+        </label>
+        <p class="aide">Ces réglages sont appliqués au prochain démarrage de l'application. Certains réseaux d'entreprise ou de FAI bloquent BitTorrent : dans ce cas aucun pair n'est trouvé.</p>
+      </section>
+
+      <section data-p="debrideur" hidden>
+        <div>
+          <b>Débrideur : télécharger les torrents quand ta connexion les bloque</b>
+          <p class="aide">Un service en ligne télécharge le torrent sur ses serveurs, puis Turbo-Downloader récupère
+            les fichiers en lien direct sécurisé, qui passe par ton proxy. Il faut un compte chez le service et sa clé API.
+            Une fois réglé, tous les nouveaux torrents passent par lui.</p>
+          <label class="champ">Service
+            <select id="pDebrideur">
+              <option value="">Aucun (BitTorrent normal)</option>
+              <option value="torbox">TorBox — offre gratuite limitée</option>
+              <option value="realdebrid">Real-Debrid — payant</option>
+              <option value="alldebrid">AllDebrid — payant</option>
+            </select>
+          </label>
+          <label class="champ">Clé API
+            <span class="secret"><input id="pDebrideurCle" type="password" autocomplete="off" placeholder="Colle ici la clé API du service"><button type="button" class="oeil" title="Afficher">👁</button></span>
+          </label>
+          <p class="aide" id="pDebrideurAide"></p>
+        </div>
+      </section>
+
+      <section data-p="apres" hidden>
+        <label class="choix"><input type="checkbox" id="pAntivirus"> Analyser chaque fichier avec un antivirus quand il est terminé</label>
+        <label class="champ">Antivirus (vide = Microsoft Defender)
+          <div class="ligne"><input id="pAvChemin" placeholder="Microsoft Defender"><button class="btn" id="pAvParcourir">Parcourir…</button></div>
+        </label>
+        <label class="champ">Arguments (%path% = chemin du fichier)
+          <input id="pAvArgs">
+        </label>
+        <hr class="sep-h">
+        <label class="choix"><input type="checkbox" id="pAuto"> Lancer un programme à la fin de chaque téléchargement</label>
+        <label class="champ">Programme
+          <div class="ligne"><input id="pAutoChemin" placeholder="ex. C:\Program Files\7-Zip\7zFM.exe"><button class="btn" id="pAutoParcourir">Parcourir…</button></div>
+        </label>
+        <label class="champ">Arguments (%path% = chemin du fichier)
+          <input id="pAutoArgs">
+        </label>
+      </section>
+
+      <section data-p="notifs" hidden>
+        <label class="choix"><input type="checkbox" id="pNotif"> Me signaler les téléchargements terminés</label>
+        <label class="choix"><input type="checkbox" id="pNotifErr"> Me signaler les téléchargements échoués</label>
+        <label class="choix"><input type="checkbox" id="pSon"> Jouer un son à la fin d'un téléchargement</label>
+        <hr class="sep-h">
+        <label class="choix"><input type="checkbox" id="pVeille"> Empêcher la mise en veille du PC pendant un téléchargement</label>
+      </section>
+
+      <section data-p="navigateurs" hidden>
+        <label class="choix"><input type="checkbox" id="pCapture"> Capturer les téléchargements de Chrome, Edge et Firefox</label>
+        <label class="choix"><input type="checkbox" id="pConfirmer"> Me demander confirmation avant d'ajouter</label>
+        <label class="champ">Ne pas capturer les fichiers plus petits que (Mo, 0 = tous)
+          <input id="pTailleMin" type="number" min="0">
+        </label>
+        <label class="champ">Extensions ignorées (séparées par des virgules)
+          <input id="pIgnorer" placeholder=".html,.json">
+        </label>
+        <div class="encadre">
+          <b>Installer l'extension (une seule fois)</b>
+          <p class="aide">Chrome et Edge interdisent aux programmes d'installer une extension seuls (protection
+            anti-logiciels espions) : ce bouton prépare tout, il te reste 3 clics.</p>
+          <div class="ligne-boutons">
+            <button class="btn primaire" data-nav="chrome">Installer dans Chrome</button>
+            <button class="btn" data-nav="edge">Installer dans Edge</button>
+          </div>
+          <ol>
+            <li>Dans la page des extensions qui s'ouvre, active le <b>Mode développeur</b> (en haut à droite).</li>
+            <li>Clique sur <b>Charger l'extension non empaquetée</b>.</li>
+            <li>Dans la fenêtre de choix, fais <b>Ctrl+V</b> puis <b>Entrée</b> : le chemin du dossier est déjà copié.</li>
+            <li><b>Firefox</b> : l'extension doit être signée (gratuit) sur addons.mozilla.org, puis installée depuis le fichier .xpi obtenu.</li>
+          </ol>
+          <button class="btn" id="pExtensions">Ouvrir le dossier des extensions</button>
+        </div>
+      </section>
+
+      <section data-p="apparence" hidden>
+        <b class="titre-section">Couleurs</b>
+        <div class="palettes">
+          <label class="palette"><input type="radio" name="pPalette" value="violet"><span class="pastilles"><i style="background:#5b2a86"></i><i style="background:#ff6f59"></i><i style="background:#faf8fc"></i></span>Violet et corail</label>
+          <label class="palette"><input type="radio" name="pPalette" value="emeraude"><span class="pastilles"><i style="background:#0f2a24"></i><i style="background:#1fa37f"></i><i style="background:#f2b134"></i></span>Nuit et émeraude</label>
+          <label class="palette"><input type="radio" name="pPalette" value="ocre"><span class="pastilles"><i style="background:#8a4a26"></i><i style="background:#c8622f"></i><i style="background:#3f7d3a"></i></span>Ocre et terre</label>
+          <label class="palette"><input type="radio" name="pPalette" value="graphite"><span class="pastilles"><i style="background:#2c313b"></i><i style="background:#4b5263"></i><i style="background:#f5b700"></i></span>Graphite et jaune</label>
+        </div>
+        <fieldset><legend>Mode</legend>
+          <label class="choix"><input type="radio" name="pTheme" value="systeme"> Comme Windows</label>
+          <label class="choix"><input type="radio" name="pTheme" value="clair"> Clair</label>
+          <label class="choix"><input type="radio" name="pTheme" value="sombre"> Sombre</label>
+        </fieldset>
+      </section>
+    </div>
+  </div>
+  <footer>
+    <button class="btn lien" id="pReinit">Réinitialiser les réglages</button>
+    <span class="espace"></span>
+    <button class="btn" data-fermer>Annuler</button>
+    <button class="btn primaire" id="pValider">Enregistrer</button>
+  </footer>
+</dialog>
+
+<div id="depot" class="depot"><div>⇩ Dépose ici un fichier .torrent ou une liste de liens</div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

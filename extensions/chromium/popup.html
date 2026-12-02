@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 14px "Segoe UI", system-ui, sans-serif; margin: 0; width: 260px; background: #faf8fc; color: #2a1f3d; }
+  header { background: #5b2a86; color: #fff; padding: 12px 14px; font-weight: 600; }
+  main { padding: 14px; }
+  label { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+  input { width: 18px; height: 18px; accent-color: #5b2a86; }
+  #etat { margin-top: 12px; font-size: 12px; padding: 8px; border-radius: 8px; background: #efe8f6; transition: background .3s, color .3s; }
+  #etat.ko { background: #ffe5e0; color: #b3361f; }
+</style>
+</head>
+<body>
+<header>Turbo-Downloader</header>
+<main>
+  <label>Capturer les téléchargements <input type="checkbox" id="active"></label>
+  <div id="etat">Vérification de l'application…</div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

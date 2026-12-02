@@ -1,0 +1,10 @@
+# Programme compilé (publié dans les « Releases », pas dans le code)
+build/
+*.exe
+
+# Ancienne icône personnelle : ne doit jamais être publiée
+logo-visage.ico
+
+# Fichiers temporaires
+*.part
+*.part.seg
