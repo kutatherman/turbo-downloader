@@ -23,7 +23,7 @@ func main() {
 		MinWidth:         560,
 		MinHeight:        420,
 		AssetServer:      &assetserver.Options{Assets: interfaceWeb},
-		BackgroundColour: &options.RGBA{R: 250, G: 248, B: 252, A: 255},
+		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 255},
 		OnStartup:        app.startup,
 		OnDomReady:       iconeFenetre, // logo de la fenêtre et de la barre des tâches
 		OnShutdown:       app.shutdown,

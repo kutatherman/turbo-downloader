@@ -12,8 +12,8 @@ import (
 func TestLienDirect(t *testing.T) {
 	cas := map[string]string{
 		"https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing": "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOp&export=download&confirm=t",
-		"https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp":                  "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOp&export=download&confirm=t",
-		"https://www.dropbox.com/s/abc/film.mp4?dl=0":                         "https://www.dropbox.com/s/abc/film.mp4?dl=1",
+		"https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp":                 "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOp&export=download&confirm=t",
+		"https://www.dropbox.com/s/abc/film.mp4?dl=0":                        "https://www.dropbox.com/s/abc/film.mp4?dl=1",
 	}
 	for lien, attendu := range cas {
 		if r, err := lienDirect(context.Background(), &DL{}, lien); err != nil || r != attendu {
