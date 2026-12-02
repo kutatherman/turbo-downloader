@@ -52,6 +52,16 @@
       <button class="btn petit" id="majPlusTard">Plus tard</button>
     </div>
 
+    <!-- Lien copié dans le presse-papiers : proposé, jamais ajouté sans clic -->
+    <div id="bandeauPresse" class="bandeau" hidden>
+      <span>📋</span>
+      <span>Lien copié :</span>
+      <span class="lien-copie" id="presseLien"></span>
+      <span class="espace"></span>
+      <button class="btn primaire petit" id="presseOk">Télécharger</button>
+      <button class="btn petit" id="presseNon">Ignorer</button>
+    </div>
+
     <!-- Liste -->
     <div class="entete-liste">
       <span></span><span>Nom</span><span>Taille</span><span>Progression</span><span>Vitesse</span><span>Restant</span><span>Ajouté</span><span></span>
@@ -162,6 +172,7 @@
         <b id="viTitre"></b><p class="aide" id="viDetail"></p>
         <!-- Vidéo ouverte depuis une playlist ou un Mix : la playlist est proposée à part -->
         <button class="btn petit" id="viVoirListe" hidden>Voir la playlist entière…</button>
+        <button class="btn petit" id="viSuivre" hidden>🔔 Suivre</button>
       </div>
     </div>
     <!-- Playlist : cocher les vidéos voulues -->
@@ -181,6 +192,9 @@
         </fieldset>
         <label class="champ" id="viQualiteBloc">Qualité<select id="viQualite"></select></label>
         <label class="champ">Format<select id="viFormat"></select></label>
+        <label class="champ" id="viLangueBloc" hidden>Langue audio
+          <select id="viLangue"></select>
+        </label>
         <label class="champ" id="viDebitBloc" hidden>Débit MP3
           <select id="viDebit">
             <option value="320">320 kbit/s (meilleur)</option>
@@ -248,6 +262,8 @@
       <button class="onglet" data-o="debrideur">Débrideur</button>
       <button class="onglet" data-o="apres">Antivirus et automatisation</button>
       <button class="onglet" data-o="planning">Programmation et données</button>
+      <button class="onglet" data-o="abos">Abonnements vidéo</button>
+      <button class="onglet" data-o="telephone">Téléphone</button>
       <button class="onglet" data-o="notifs">Notifications et veille</button>
       <button class="onglet" data-o="apparence">Apparence et langue</button>
       <button class="onglet" data-o="maj">Mises à jour</button>
@@ -266,7 +282,17 @@
           <label class="choix"><input type="radio" name="pExiste" value="ecraser"> <b>Remplacer</b> : nouveau téléchargement qui écrase l'ancien fichier</label>
         </fieldset>
         <label class="choix"><input type="checkbox" id="pRanger"> Ranger les fichiers par type dans des sous-dossiers (Vidéos, Musique, Images, Documents, Archives, Programmes)</label>
+        <label class="choix"><input type="checkbox" id="pPresse"> Proposer de télécharger les liens que je copie (fichiers, vidéos, Google Drive, Mediafire, magnet…)</label>
         <label class="choix"><input type="checkbox" id="pZone"> La croix ferme la fenêtre mais garde l'application près de l'horloge (les téléchargements continuent)</label>
+        <div class="encadre">
+          <b>Sauvegarde des réglages</b>
+          <p class="aide">Pour changer de PC ou réinstaller Windows : réglages et abonnements dans un fichier.</p>
+          <label class="choix"><input type="checkbox" id="pSecrets"> Inclure le mot de passe du proxy et les clés API (le fichier n'est pas chiffré)</label>
+          <div class="ligne-boutons">
+            <button class="btn" id="pExporter">Exporter les réglages…</button>
+            <button class="btn" id="pImporter">Importer une sauvegarde…</button>
+          </div>
+        </div>
         <div class="encadre">
           <b>Torrents : application par défaut</b>
           <p class="aide" id="pDefautEtat">…</p>
@@ -397,6 +423,30 @@
           <label class="choix"><input type="radio" name="pFin" value="eteindre"> Éteindre le PC</label>
           <p class="aide">Tu as 60 secondes pour annuler. Le choix revient ensuite à « Ne rien faire ».</p>
         </fieldset>
+      </section>
+
+      <section data-p="abos" hidden>
+        <p class="aide">Pour suivre une chaîne ou une playlist : ouvre-la dans ▶ Vidéo, choisis la qualité, puis clique sur « 🔔 Suivre ». Les nouvelles vidéos sont ajoutées toutes seules, et la programmation horaire s'applique.</p>
+        <label class="champ">Vérifier les nouvelles vidéos
+          <select id="pAboHeures">
+            <option value="1">toutes les heures</option><option value="3">toutes les 3 heures</option>
+            <option value="6">toutes les 6 heures</option><option value="12">toutes les 12 heures</option><option value="24">une fois par jour</option>
+          </select>
+        </label>
+        <div id="pAbos" class="liste-abos"></div>
+        <div class="ligne"><button class="btn" id="pAboVerifier">Vérifier maintenant</button><span class="aide" id="pAboEtat"></span></div>
+      </section>
+
+      <section data-p="telephone" hidden>
+        <label class="choix"><input type="checkbox" id="pTelephone"> Recevoir des liens depuis mon téléphone (même Wi-Fi que le PC)</label>
+        <div class="encadre" id="pTelInfo">
+          <b>Sur le téléphone, ouvre cette adresse dans le navigateur :</b>
+          <div id="pTelAdresses" class="adresses"></div>
+          <b>Puis tape ce code :</b>
+          <div class="code-tel" id="pTelCode">——————</div>
+          <button class="btn" id="pTelNouveau">Changer le code</button>
+        </div>
+        <p class="aide">Le téléphone et le PC doivent être sur le même Wi-Fi. La première fois, Windows peut demander d'autoriser Turbo-Downloader sur le réseau : clique sur « Autoriser ». Seuls les appareils de ton réseau local, avec le code, peuvent envoyer des liens ; 5 codes faux bloquent l'appareil 10 minutes.</p>
       </section>
 
       <section data-p="maj" hidden>

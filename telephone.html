@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo-Downloader</title>
+<style>
+  :root { --fond: #f5f3fa; --surface: #fff; --texte: #1d1730; --texte-2: #6d6680; --violet: #5b2a86; --corail: #ff6f59; --vert: #2e9e6b; --bord: #e3ddef; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #131019; --surface: #1d1a23; --texte: #ece8f2; --texte-2: #a59fb2; --violet: #b48be0; --corail: #ff8a78; --vert: #4cc38a; --bord: #2d2838; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--fond); color: var(--texte); }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; color: var(--violet); }
+  .carte { background: var(--surface); border: 1px solid var(--bord); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  textarea, input { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--bord); background: var(--fond); color: var(--texte); }
+  input { letter-spacing: 6px; text-align: center; font-size: 22px; }
+  button { width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 10px; font: inherit; font-weight: 700; background: var(--violet); color: #fff; }
+  button:active { transform: scale(.98); }
+  .dl { padding: 8px 0; border-top: 1px solid var(--bord); font-size: 14px; }
+  .dl:first-child { border-top: 0; }
+  .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barre { height: 6px; background: var(--bord); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .barre i { display: block; height: 100%; background: var(--vert); transition: width .4s; }
+  .info { color: var(--texte-2); font-size: 12px; }
+  /* Messages : apparition et disparition en douceur */
+  #message { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.2); border-left: 4px solid var(--vert); opacity: 0; transform: translateY(20px); transition: opacity .3s, transform .3s; pointer-events: none; }
+  #message.erreur { border-left-color: var(--corail); }
+  #message.visible { opacity: 1; transform: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚡ Turbo-Downloader</h1>
+  <section id="ecranCode" class="carte">
+    <p data-t="code">Tape le code affiché dans Turbo-Downloader (Préférences › Téléphone).</p>
+    <input id="code" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button id="valider" data-t="valider">Valider</button>
+  </section>
+  <section id="ecranEnvoi" hidden>
+    <div class="carte">
+      <p data-t="coller">Colle un ou plusieurs liens : fichier, Google Drive, Mediafire, vidéo, magnet…</p>
+      <textarea id="liens" rows="4"></textarea>
+      <button id="envoyer" data-t="envoyer">Télécharger sur le PC</button>
+    </div>
+    <div class="carte"><b data-t="encours">Téléchargements du PC</b><div id="liste"></div></div>
+  </section>
+</main>
+<div id="message" role="status"></div>
+<script>
+  "use strict";
+  // Textes en français ou en anglais selon la langue du téléphone
+  const EN = !(navigator.language || "fr").toLowerCase().startsWith("fr");
+  const T = {
+    code: "Type the code shown in Turbo-Downloader (Settings › Phone).", valider: "Confirm",
+    coller: "Paste one or more links: file, Google Drive, Mediafire, video, magnet…", envoyer: "Download on the PC",
+    encours: "Downloads on the PC", mauvais: "Wrong code", envoye: "link(s) sent to the PC", vide: "Paste a link first",
+    reseau: "The PC does not answer: is Turbo-Downloader open?", aucun: "No downloads",
+    etats: { attente: "Waiting", encours: "Downloading", pause: "Paused", verification: "Verifying", termine: "Done", erreur: "Error" },
+  };
+  const FR_ETATS = { attente: "En attente", encours: "En cours", pause: "En pause", verification: "Vérification", termine: "Terminé", erreur: "Erreur" };
+  const t = (cle, fr) => (EN ? T[cle] : fr);
+  if (EN) { document.documentElement.lang = "en"; document.querySelectorAll("[data-t]").forEach((e) => (e.textContent = T[e.dataset.t])); }
+
+  const $ = (s) => document.querySelector(s);
+  let code = "";
+  try { code = localStorage.getItem("td-code") || ""; } catch (e) { /* stockage indisponible */ }
+
+  function message(texte, erreur) {
+    const m = $("#message");
+    m.textContent = texte;
+    m.className = erreur ? "erreur visible" : "visible";
+    clearTimeout(message.minuteur);
+    message.minuteur = setTimeout(() => (m.className = m.className.replace("visible", "")), 3500);
+  }
+  function taille(o) {
+    const u = EN ? ["B", "KB", "MB", "GB"] : ["o", "Ko", "Mo", "Go"];
+    let i = 0;
+    while (o >= 1024 && i < 3) { o /= 1024; i++; }
+    return (i ? o.toFixed(1) : o) + " " + u[i];
+  }
+  async function appel(chemin, corps) {
+    const r = await fetch(chemin, { method: corps ? "POST" : "GET", headers: { "X-Code": code, "Content-Type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined });
+    if (r.status === 401) throw new Error("code");
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  }
+  async function rafraichir() {
+    try {
+      const l = await appel("/api/liste");
+      const zone = $("#liste");
+      zone.textContent = "";
+      if (!l || !l.length) { zone.textContent = t("aucun", "Aucun téléchargement"); return; }
+      l.forEach((d) => {
+        const div = document.createElement("div");
+        div.className = "dl";
+        const nom = document.createElement("div"); nom.className = "nom"; nom.textContent = d.nom;
+        const barre = document.createElement("div"); barre.className = "barre";
+        const i = document.createElement("i"); i.style.width = (d.taille > 0 ? Math.min(100, (d.recu / d.taille) * 100) : d.etat === "termine" ? 100 : 0) + "%";
+        barre.appendChild(i);
+        const info = document.createElement("div"); info.className = "info";
+        info.textContent = (EN ? T.etats : FR_ETATS)[d.etat] + (d.taille > 0 ? " · " + taille(d.recu) + " / " + taille(d.taille) : "") + (d.vitesse > 0 && d.etat === "encours" ? " · " + taille(d.vitesse) + "/s" : "");
+        div.append(nom, barre, info);
+        zone.appendChild(div);
+      });
+    } catch (e) {
+      if (e.message === "code") return montrerCode();
+    }
+  }
+  function montrerCode() { $("#ecranCode").hidden = false; $("#ecranEnvoi").hidden = true; }
+  function montrerEnvoi() { $("#ecranCode").hidden = true; $("#ecranEnvoi").hidden = false; rafraichir(); }
+
+  $("#valider").addEventListener("click", async () => {
+    code = $("#code").value.trim();
+    try {
+      await appel("/api/liste");
+      try { localStorage.setItem("td-code", code); } catch (e) { /* idem */ }
+      montrerEnvoi();
+    } catch (e) {
+      message(e.message === "code" ? t("mauvais", "Code incorrect") : e.message, true);
+    }
+  });
+  $("#envoyer").addEventListener("click", async () => {
+    const liens = $("#liens").value.trim();
+    if (!liens) return message(t("vide", "Colle d'abord un lien"), true);
+    try {
+      const r = await appel("/api/ajouter", { liens });
+      message(r.ajoutes + " " + t("envoye", "lien(s) envoyé(s) au PC"), r.ajoutes === 0);
+      if (r.ajoutes) $("#liens").value = "";
+      rafraichir();
+    } catch (e) {
+      message(e.message === "code" ? t("mauvais", "Code incorrect") : t("reseau", "Le PC ne répond pas : Turbo-Downloader est-il ouvert ?"), true);
+    }
+  });
+  setInterval(() => { if (!$("#ecranEnvoi").hidden) rafraichir(); }, 3000);
+  if (code) montrerEnvoi();
+</script>
+</body>
+</html>

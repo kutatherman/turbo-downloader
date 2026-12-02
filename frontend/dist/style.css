@@ -311,3 +311,15 @@ button.alerte-etat { cursor: pointer; }
 .ligne-heures { display: flex; gap: 16px; margin: 6px 0 4px 26px; }
 .ligne-heures input { margin-left: 6px; }
 .compte { font-size: 44px; font-weight: 700; text-align: center; margin: 8px 0; color: var(--corail); font-variant-numeric: tabular-nums; }
+
+/* ---------- Presse-papiers, abonnements, téléphone ---------- */
+.lien-copie { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte-2); }
+.liste-abos { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.abo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bord); border-radius: 10px; animation: entree .25s ease; }
+.abo div { flex: 1; min-width: 0; }
+.abo b, .abo small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abo small { color: var(--texte-2); }
+.abo .erreur-abo { color: var(--corail); }
+.adresses { margin: 6px 0 12px; font: 600 16px/1.6 ui-monospace, Consolas, monospace; user-select: all; }
+.code-tel { margin: 6px 0 10px; font: 700 30px/1 ui-monospace, Consolas, monospace; letter-spacing: 6px; color: var(--violet); }
+#pTelInfo.inactif { opacity: .45; pointer-events: none; }

@@ -36,7 +36,12 @@ type Reglages struct {
 	PlafondActif bool   `json:"plafondActif"`
 	PlafondMo    int    `json:"plafondMo"`
 	FinAction    string `json:"finAction"` // "rien", "veille" ou "eteindre" (une seule fois)
-	Palette      string `json:"palette"`   // "violet", "emeraude", "ocre" ou "graphite"
+
+	PressePapiers bool   `json:"pressePapiers"` // proposer les liens copiés
+	Telephone     bool   `json:"telephone"`     // recevoir des liens du téléphone (Wi-Fi)
+	TelephoneCode string `json:"telephoneCode"` // code à 6 chiffres demandé par la page du téléphone
+	AboHeures     int    `json:"aboHeures"`     // vérification des abonnements, en heures
+	Palette       string `json:"palette"`       // "violet", "emeraude", "ocre" ou "graphite"
 
 	// Vitesse : trois modes réglables, comme un variateur (0 = illimité)
 	ModeVitesse    string `json:"modeVitesse"` // "bas", "moyen" ou "haut"
@@ -114,6 +119,8 @@ func reglagesParDefaut() Reglages {
 		ProgFin:          "06:00",
 		PlafondMo:        2048,
 		FinAction:        "rien",
+		PressePapiers:    true,
+		AboHeures:        6,
 		ModeVitesse:      "haut",
 		VitesseBasKo:     256,
 		VitesseMoyenKo:   4096,

@@ -2,7 +2,7 @@
 ; Compilation : ISCC.exe installateur.iss  →  Downloads\Turbo-Downloader-Setup.exe
 
 #define AppNom "Turbo-Downloader"
-#define AppVersion "2.2.0"
+#define AppVersion "2.3.0"
 #define AppExe "Turbo-Downloader.exe"
 
 [Setup]

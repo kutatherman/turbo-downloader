@@ -195,6 +195,17 @@ $("#liValider").addEventListener("click", () => {
   toast("Lien remplacé : le téléchargement continue là où il s'était arrêté", "succes");
 });
 
+// ---------- Déjà téléchargé ----------
+// Vrai si on peut continuer : aucun doublon, ou l'utilisateur confirme
+async function accepterDoublons(liens) {
+  const d = await App().DejaTelecharges(liens);
+  if (!d || !d.length) return true;
+  const texte = d.length === 1
+    ? "« " + d[0].nom + " » a déjà été téléchargé le " + new Date(d[0].fini).toLocaleDateString(LANGUE === "en" ? "en-GB" : "fr-FR") + ". Le télécharger à nouveau ?"
+    : d.length + " fichier(s) déjà téléchargé(s) : " + d.map((x) => x.nom).slice(0, 5).join(", ") + ". Les télécharger à nouveau ?";
+  return confirmer("Déjà téléchargé", texte);
+}
+
 // ---------- Confirmation ----------
 function confirmer(titre, texte) {
   return new Promise((ok) => {
@@ -272,6 +283,7 @@ $("#ajValider").addEventListener("click", async () => {
   // Si des fichiers ont été cochés après analyse, on télécharge ceux-là ; sinon les liens collés
   const liens = coches.length ? coches : $("#ajLiens").value.split(/\s+/).filter((l) => l);
   if (!liens.length) return toast("Aucun lien à télécharger", "erreur");
+  if (!(await accepterDoublons(liens))) return;
   try {
     const c = capture || {};
     const n = await App().Ajouter(liens, $("#ajDossier").value.trim(), c.referrer || "", c.cookie || "", c.userAgent || "");
@@ -318,7 +330,7 @@ $("#toValider").addEventListener("click", async () => {
 });
 
 // ---------- Fenêtre « Vidéo YouTube » ----------
-const estVideo = (t) => /^https?:\/\/((www|m|music)\.)?(youtube\.com\/(watch|shorts\/|playlist|live\/|embed\/)|youtu\.be\/)\S*$/i.test((t || "").trim());
+const estVideo = (t) => /^https?:\/\/((www|m|music)\.)?(youtube\.com\/(watch|shorts\/|playlist|live\/|embed\/|@|channel\/|c\/|user\/)|youtu\.be\/)\S*$/i.test((t || "").trim());
 let infoVideo = null;
 let etapeAnalyse = ""; // dernière étape annoncée par yt-dlp pendant l'analyse
 
@@ -331,6 +343,7 @@ function dureeVideo(s) {
 function viderAnalyse() {
   infoVideo = null;
   $("#viInfo").hidden = $("#viChoix").hidden = $("#viListeBloc").hidden = $("#viVoirListe").hidden = true;
+  $("#viSuivre").hidden = $("#viLangueBloc").hidden = true;
   $("#viMini").removeAttribute("src");
   $("#viTitre").textContent = $("#viDetail").textContent = "";
   $("#viListe").innerHTML = "";
@@ -408,6 +421,20 @@ async function analyserVideo(playlist = false) {
       ? `Playlist · ${(infoVideo.entrees || []).length} vidéo(s)`
       : [infoVideo.chaine, infoVideo.duree ? dureeVideo(infoVideo.duree) : ""].filter(Boolean).join(" · ");
     $("#viVoirListe").hidden = !infoVideo.listeURL;
+    // Abonnement possible pour une chaîne ou une playlist
+    $("#viSuivre").hidden = !infoVideo.playlist;
+    $("#viSuivre").textContent = infoVideo.estChaine ? "🔔 Suivre cette chaîne" : "🔔 Suivre cette playlist";
+    // Langue audio : pistes trouvées (vidéo doublée) ; pour une liste, langues courantes
+    const langues = infoVideo.langues && infoVideo.langues.length ? infoVideo.langues
+      : infoVideo.playlist ? [{ code: "fr", nom: "Français" }, { code: "en", nom: "English" }] : [];
+    $("#viLangue").textContent = "";
+    [{ code: "", nom: "Langue d'origine" }, ...langues].forEach((l) => {
+      const o = document.createElement("option");
+      o.value = l.code;
+      o.textContent = l.nom;
+      $("#viLangue").appendChild(o);
+    });
+    $("#viLangueBloc").hidden = langues.length === 0;
     $("#viQualite").innerHTML = '<option value="0">La meilleure disponible</option>' +
       (infoVideo.hauteurs || []).map((h) => `<option value="${h}">${h >= 2160 ? "4K · " : h >= 1440 ? "2K · " : ""}${h}p</option>`).join("");
     majFormats();
@@ -445,13 +472,26 @@ $("#viInstaller").addEventListener("click", () => {
   $("#viProgres").textContent = "Téléchargement des outils…";
   App().InstallerOutils();
 });
-$("#viValider").addEventListener("click", async () => {
-  if (!infoVideo) return;
-  const commun = {
+// Choix de la fenêtre « Vidéo » : servent au téléchargement et aux abonnements
+function choixVideo() {
+  return {
     mode: $('[name="viMode"]:checked').value, hauteur: parseInt($("#viQualite").value, 10) || 0,
     format: $("#viFormat").value, debit: parseInt($("#viDebit").value, 10) || 0,
-    sousTitres: $("#viSous").checked, dossier: $("#viDossier").value.trim(),
+    sousTitres: $("#viSous").checked, dossier: $("#viDossier").value.trim(), langue: $("#viLangue").value || "",
   };
+}
+
+$("#viSuivre").addEventListener("click", async () => {
+  if (!infoVideo || !infoVideo.playlist) return;
+  const vues = (infoVideo.entrees || []).map((e) => e.url);
+  await App().Suivre(infoVideo.url, infoVideo.titre || infoVideo.url, choixVideo(), vues);
+  toast("Abonné à « " + (infoVideo.titre || infoVideo.url) + " » : les prochaines vidéos seront téléchargées toutes seules", "succes");
+});
+
+$("#viValider").addEventListener("click", async () => {
+  if (!infoVideo) return;
+  const commun = choixVideo();
+  if (!infoVideo.playlist && !(await accepterDoublons([infoVideo.url]))) return;
   if (infoVideo.playlist) {
     // Seulement les vidéos cochées, chacune comme un téléchargement à part, dans un dossier au nom de la playlist
     const choisies = $$("#viListe input").filter((c) => c.checked).map((c) => infoVideo.entrees[c.dataset.i]);
@@ -548,6 +588,10 @@ function remplirPrefs(r) {
   $$('[name="pTheme"]').forEach((x) => (x.checked = x.value === r.theme));
   $$('[name="pPalette"]').forEach((x) => (x.checked = x.value === r.palette));
   $("#pLangue").value = r.langue || "";
+  $("#pPresse").checked = r.pressePapiers; $("#pTelephone").checked = r.telephone;
+  $("#pAboHeures").value = String(r.aboHeures || 6);
+  majTelephone();
+  App().Abonnements().then(afficherAbos);
   $("#pRanger").checked = r.ranger; $("#pZone").checked = r.zoneNotif; $("#pMajAuto").checked = r.majAuto;
   $("#pProg").checked = r.progActive; $("#pProgDebut").value = r.progDebut || "23:00"; $("#pProgFin").value = r.progFin || "06:00";
   $("#pPlafond").checked = r.plafondActif; $("#pPlafondMo").value = r.plafondMo || 2048;
@@ -628,6 +672,8 @@ function lirePrefs() {
     progActive: $("#pProg").checked, progDebut: $("#pProgDebut").value || "23:00", progFin: $("#pProgFin").value || "06:00",
     plafondActif: $("#pPlafond").checked, plafondMo: Math.max(1, nombre("#pPlafondMo")),
     finAction: val("pFin") || "rien",
+    pressePapiers: $("#pPresse").checked, telephone: $("#pTelephone").checked,
+    aboHeures: parseInt($("#pAboHeures").value, 10) || 6,
   });
 }
 
@@ -817,6 +863,114 @@ $("#finAnnuler").addEventListener("click", () => {
   toast("Action annulée : le PC reste allumé", "succes");
 });
 
+// ---------- Lien copié ----------
+let lienCopie = "";
+function proposerLien(lien) {
+  lienCopie = lien;
+  $("#presseLien").textContent = lien;
+  $("#presseLien").title = lien;
+  const b = $("#bandeauPresse");
+  b.classList.toggle("sortie", false);
+  b.hidden = false;
+}
+function fermerPresse() {
+  const b = $("#bandeauPresse");
+  b.classList.toggle("sortie", true);
+  setTimeout(() => (b.hidden = true), 250);
+}
+$("#presseOk").addEventListener("click", () => { fermerPresse(); ouvrirAjouter(lienCopie); });
+$("#presseNon").addEventListener("click", fermerPresse);
+
+// ---------- Abonnements ----------
+function afficherAbos(liste) {
+  const zone = $("#pAbos");
+  zone.textContent = "";
+  if (!liste || !liste.length) {
+    const p = document.createElement("p");
+    p.className = "aide";
+    p.textContent = "Aucun abonnement pour l'instant.";
+    return zone.appendChild(p);
+  }
+  liste.forEach((a) => {
+    const ligne = document.createElement("div");
+    ligne.className = "abo";
+    const texte = document.createElement("div");
+    const titre = document.createElement("b");
+    titre.textContent = a.titre;
+    const detail = document.createElement("small");
+    detail.textContent = "Dernière vérification : " + date(a.verifie);
+    texte.append(titre, detail);
+    if (a.erreur) {
+      const e = document.createElement("small");
+      e.className = "erreur-abo";
+      e.textContent = a.erreur;
+      texte.appendChild(e);
+    }
+    const retirer = document.createElement("button");
+    retirer.className = "btn petit";
+    retirer.textContent = "Ne plus suivre";
+    retirer.addEventListener("click", async () => {
+      await App().NePlusSuivre(a.id);
+      afficherAbos(await App().Abonnements());
+      toast("Abonnement retiré : " + a.titre);
+    });
+    ligne.append(texte, retirer);
+    zone.appendChild(ligne);
+  });
+}
+$("#pAboVerifier").addEventListener("click", async () => {
+  const b = $("#pAboVerifier");
+  b.disabled = true;
+  $("#pAboEtat").textContent = "Vérification…";
+  try {
+    const n = await App().VerifierAbonnements();
+    $("#pAboEtat").textContent = n ? n + " nouvelle(s) vidéo(s) ajoutée(s)" : "Aucune nouvelle vidéo";
+  } finally {
+    b.disabled = false;
+  }
+});
+
+// ---------- Téléphone ----------
+async function majTelephone() {
+  const i = await App().InfoTelephone();
+  $("#pTelInfo").classList.toggle("inactif", !$("#pTelephone").checked);
+  $("#pTelAdresses").textContent = (i.adresses || []).join("\n") || "Aucun réseau Wi-Fi trouvé";
+  $("#pTelAdresses").style.whiteSpace = "pre-line";
+  $("#pTelCode").textContent = i.code || "——————";
+}
+$("#pTelephone").addEventListener("change", async () => {
+  // Activé tout de suite (sans attendre « Enregistrer ») pour pouvoir l'essayer
+  await App().EnregistrerReglages(Object.assign({}, reglages, { telephone: $("#pTelephone").checked }));
+  reglages = await App().Reglages();
+  majTelephone();
+});
+$("#pTelNouveau").addEventListener("click", async () => {
+  $("#pTelCode").textContent = await App().NouveauCodeTelephone();
+  reglages = await App().Reglages();
+  toast("Nouveau code : l'ancien ne marche plus", "succes");
+});
+
+// ---------- Sauvegarde des réglages ----------
+$("#pExporter").addEventListener("click", async () => {
+  try {
+    const chemin = await App().ExporterReglages($("#pSecrets").checked);
+    if (chemin) toast("Réglages enregistrés dans " + chemin, "succes");
+  } catch (e) {
+    toast("Enregistrement impossible : " + e, "erreur");
+  }
+});
+$("#pImporter").addEventListener("click", async () => {
+  try {
+    const r = await App().ImporterReglages();
+    if (!r) return;
+    reglages = r;
+    toast("Sauvegarde importée", "succes");
+    setTimeout(() => location.reload(), 800); // toute l'interface reprend les réglages importés
+  } catch (e) {
+    toast("Import impossible : " + e, "erreur");
+  }
+});
+
 // ---------- Démarrage ----------
 async function demarrer() {
   definirLangue(await App().Langue());
@@ -883,6 +1037,8 @@ async function demarrer() {
   // Réglages changés par le moteur (action de fin remise à « rien »)
   window.runtime.EventsOn("reglages", (r) => (reglages = r));
   window.runtime.EventsOn("finFile", compteARebours);
+  window.runtime.EventsOn("presse", proposerLien);
+  window.runtime.EventsOn("abonnements", afficherAbos);
   majConso();
   setInterval(majConso, 5000);
   window.runtime.EventsOn("capture", (c) => {

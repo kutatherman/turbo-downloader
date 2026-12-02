@@ -43,9 +43,26 @@ func cheminOutil(nom string) string {
 }
 
 // estVideo : liens de pages vidéo reconnus d'office (les autres passent par « Ajouter »)
-var reVideo = regexp.MustCompile(`(?i)^https?://((www|m|music)\.)?(youtube\.com/(watch|shorts/|playlist|live/|embed/)|youtu\.be/)`)
+var reVideo = regexp.MustCompile(`(?i)^https?://((www|m|music)\.)?(youtube\.com/(watch|shorts/|playlist|live/|embed/|@|channel/|c/|user/)|youtu\.be/)`)
 
 func estVideo(lien string) bool { return reVideo.MatchString(strings.TrimSpace(lien)) }
+
+// Chaîne YouTube : youtube.com/@nom, /channel/…, /c/…, /user/… (avec ou sans onglet)
+var reChaine = regexp.MustCompile(`(?i)^(https?://(?:(?:www|m)\.)?youtube\.com/(?:@[^/?#]+|channel/[^/?#]+|c/[^/?#]+|user/[^/?#]+))(/[^?#]*)?`)
+
+// lienChaine : pour une chaîne, renvoie l'adresse de son onglet « Vidéos » (sans les Shorts ni
+// les directs, qu'yt-dlp listerait comme des sous-playlists)
+func lienChaine(lien string) (string, bool) {
+	m := reChaine.FindStringSubmatch(strings.TrimSpace(lien))
+	if m == nil {
+		return lien, false
+	}
+	onglet := strings.TrimSuffix(strings.ToLower(m[2]), "/")
+	if onglet == "" || onglet == "/featured" || onglet == "/home" {
+		return m[1] + "/videos", true
+	}
+	return m[1] + m[2], true
+}
 
 // ---------- Installation des outils ----------
 
@@ -238,15 +255,31 @@ type InfoVideo struct {
 	Duree     int           `json:"duree"`    // secondes
 	Hauteurs  []int         `json:"hauteurs"` // qualités disponibles (1080, 720…), de la meilleure à la plus basse
 	Playlist  bool          `json:"playlist"`
-	Entrees   []EntreeVideo `json:"entrees"`  // vidéos de la playlist
-	ListeURL  string        `json:"listeURL"` // vidéo ouverte depuis une playlist : lien de la playlist entière
+	EstChaine bool          `json:"estChaine"` // chaîne YouTube (on peut s'y abonner)
+	Langues   []LangueAudio `json:"langues"`   // pistes audio disponibles (vidéos doublées)
+	Entrees   []EntreeVideo `json:"entrees"`   // vidéos de la playlist
+	ListeURL  string        `json:"listeURL"`  // vidéo ouverte depuis une playlist : lien de la playlist entière
+}
+
+// LangueAudio : une piste audio d'une vidéo proposée en plusieurs langues
+type LangueAudio struct {
+	Code string `json:"code"` // « fr », « en-US »…
+	Nom  string `json:"nom"`  // « French (France) original »…
 }
 
 // analyserVideo : un lien « watch?v=…&list=… » désigne la vidéo seule (la playlist est
 // proposée à part, via ListeURL) ; playlist=true analyse la playlist elle-même.
-func analyserVideo(lien string, playlist bool, suivi func(string)) (InfoVideo, error) {
+// limite > 0 : seulement les N premières vidéos (une chaîne en compte souvent des milliers).
+func analyserVideo(lien string, playlist bool, limite int, suivi func(string)) (InfoVideo, error) {
 	if cheminOutil("yt-dlp.exe") == "" {
 		return InfoVideo{}, errors.New("outils vidéo non installés")
+	}
+	l, chaine := lienChaine(lien)
+	if chaine {
+		lien, playlist = l, true
+		if limite == 0 {
+			limite = 100
+		}
 	}
 	listeURL := ""
 	// Les « Mix » (list=RD…) ne s'ouvrent que par le lien de la vidéo, pas par /playlist :
@@ -263,6 +296,9 @@ func analyserVideo(lien string, playlist bool, suivi func(string)) (InfoVideo, e
 	ctx, fin := context.WithTimeout(context.Background(), 120*time.Second)
 	defer fin()
 	args := append(base, "-J", "--flat-playlist")
+	if limite > 0 {
+		args = append(args, "--playlist-end", strconv.Itoa(limite))
+	}
 	if playlist {
 		args = append(args, "--yes-playlist")
 	} else {
@@ -297,12 +333,15 @@ func analyserVideo(lien string, playlist bool, suivi func(string)) (InfoVideo, e
 		Formats []struct {
 			Hauteur int    `json:"height"`
 			Vcodec  string `json:"vcodec"`
+			Acodec  string `json:"acodec"`
+			Langue  string `json:"language"`
+			Note    string `json:"format_note"`
 		} `json:"formats"`
 	}
 	if err := json.Unmarshal(sortie, &j); err != nil {
 		return InfoVideo{}, errors.New("réponse illisible de yt-dlp")
 	}
-	info := InfoVideo{URL: lien, Titre: j.Titre, Chaine: j.Chaine, Miniature: j.Miniature, Duree: int(j.Duree), ListeURL: listeURL}
+	info := InfoVideo{URL: lien, Titre: j.Titre, Chaine: j.Chaine, Miniature: j.Miniature, Duree: int(j.Duree), ListeURL: listeURL, EstChaine: chaine}
 	if j.Type == "playlist" {
 		info.Playlist = true
 		info.Hauteurs = []int{2160, 1440, 1080, 720, 480, 360}
@@ -318,11 +357,24 @@ func analyserVideo(lien string, playlist bool, suivi func(string)) (InfoVideo, e
 		return info, nil
 	}
 	vus := map[int]bool{}
+	langues := map[string]bool{}
 	for _, f := range j.Formats {
 		if f.Hauteur > 0 && f.Vcodec != "none" && !vus[f.Hauteur] {
 			vus[f.Hauteur] = true
 			info.Hauteurs = append(info.Hauteurs, f.Hauteur)
 		}
+		// Pistes audio seules avec une langue : vidéo doublée en plusieurs langues
+		if f.Vcodec == "none" && f.Acodec != "none" && f.Langue != "" && !langues[f.Langue] {
+			langues[f.Langue] = true
+			nom, _, _ := strings.Cut(f.Note, ",")
+			if nom = strings.TrimSpace(nom); nom == "" {
+				nom = f.Langue
+			}
+			info.Langues = append(info.Langues, LangueAudio{Code: f.Langue, Nom: nom})
+		}
+	}
+	if len(info.Langues) < 2 {
+		info.Langues = nil // une seule langue : rien à choisir
 	}
 	sort.Sort(sort.Reverse(sort.IntSlice(info.Hauteurs)))
 	return info, nil
@@ -373,6 +425,7 @@ type ChoixVideo struct {
 	Debit       int    `json:"debit"`   // MP3 : kbit/s (0 = meilleure qualité variable)
 	SousTitres  bool   `json:"sousTitres"`
 	SousDossier string `json:"sousDossier"` // nom de la playlist
+	Langue      string `json:"langue"`      // langue audio voulue (« fr »…) ; vide = langue d'origine
 	Dossier     string `json:"dossier"`
 }
 
@@ -405,15 +458,29 @@ func (g *Gestion) ajouterVideo(c ChoixVideo) *DL {
 
 // argumentsFormat traduit le choix en options yt-dlp
 func argumentsFormat(c ChoixVideo) []string {
+	// Langue audio : la piste demandée d'abord, sinon celle d'origine (pas d'échec si elle manque)
+	lang := ""
+	if c.Langue != "" {
+		lang = "[language^=" + strings.ReplaceAll(c.Langue, "]", "") + "]"
+	}
+	avecLangue := func(choix ...string) string {
+		var out []string
+		if lang != "" {
+			for _, x := range choix {
+				out = append(out, strings.ReplaceAll(x, "ba", "ba"+lang))
+			}
+		}
+		return strings.Join(append(out, choix...), "/")
+	}
 	if c.Mode == "audio" {
 		if c.Format == "m4a" {
-			return []string{"-f", "ba[ext=m4a]/ba", "-x", "--audio-format", "m4a"}
+			return []string{"-f", avecLangue("ba[ext=m4a]", "ba"), "-x", "--audio-format", "m4a"}
 		}
 		q := "0" // meilleure qualité variable
 		if c.Debit > 0 {
 			q = fmt.Sprintf("%dK", c.Debit)
 		}
-		return []string{"-f", "ba/b", "-x", "--audio-format", "mp3", "--audio-quality", q}
+		return []string{"-f", avecLangue("ba") + "/b", "-x", "--audio-format", "mp3", "--audio-quality", q}
 	}
 	h := ""
 	if c.Hauteur > 0 {
@@ -424,9 +491,9 @@ func argumentsFormat(c ChoixVideo) []string {
 		format = "mp4"
 	}
 	// mp4 : on préfère les flux H.264/AAC, lisibles partout (TV, téléphone, lecteur Windows)
-	sel := "bv*" + h + "+ba/b" + h
+	sel := avecLangue("bv*"+h+"+ba") + "/b" + h
 	if format == "mp4" {
-		sel = "bv*" + h + "[vcodec^=avc1]+ba[ext=m4a]/bv*" + h + "+ba/b" + h
+		sel = avecLangue("bv*"+h+"[vcodec^=avc1]+ba[ext=m4a]", "bv*"+h+"+ba") + "/b" + h
 	}
 	a := []string{"-f", sel, "--merge-output-format", format}
 	if c.SousTitres {

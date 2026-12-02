@@ -122,5 +122,8 @@ func (a *App) accepterCapture(c Capture) (bool, string) {
 	}
 	a.g.ajouter(c.URL, "", c.Nom, c.Referrer, c.Cookie, c.UA)
 	a.g.toast("info", "Ajouté depuis le navigateur : "+nom)
+	if d := a.DejaTelecharges([]string{c.URL}); len(d) > 0 {
+		a.g.toast("erreur", "Attention : « "+d[0].Nom+" » avait déjà été téléchargé")
+	}
 	return true, ""
 }

@@ -123,7 +123,31 @@ func patienter(ctx context.Context, d time.Duration) bool {
 }
 
 func (g *Gestion) executerHTTP(ctx context.Context, d *DL) {
-	lienCourant := func() string { g.mu.Lock(); defer g.mu.Unlock(); return d.URL }
+	lienCourant := func() string {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if d.Direct != "" {
+			return d.Direct
+		}
+		return d.URL
+	}
+
+	// 0) Lien d'hébergeur (Google Drive, Mediafire…) : lien direct recalculé à chaque départ
+	for service := hebergeur(d.URL); service != ""; {
+		g.maj(d, func(d *DL) { d.Message, d.Direct = "Recherche du lien direct…", "" })
+		direct, err := lienDirect(ctx, d, d.URL)
+		if ctx.Err() != nil {
+			return
+		}
+		if err == nil {
+			g.maj(d, func(d *DL) { d.Direct = direct })
+			break
+		}
+		g.maj(d, func(d *DL) { d.Message = err.Error() + " — nouvel essai dans 10 s" })
+		if !patienter(ctx, 10*time.Second) {
+			return
+		}
+	}
 
 	// 1) Informations sur le fichier (relance tant que le serveur ne répond pas)
 	var total int64
@@ -140,6 +164,10 @@ func (g *Gestion) executerHTTP(ctx context.Context, d *DL) {
 				d.Taille = t
 				// Nom annoncé par le serveur, si rien n'a encore été écrit
 				if nomServ != "" && d.NomAuto && fsize(filepath.Join(d.Dossier, d.Nom)+".part") == 0 {
+					// Rangement par type : le vrai nom (et son extension) n'est connu qu'ici
+					if r := lireReglages(); r.Ranger && strings.EqualFold(filepath.Clean(d.Dossier), filepath.Clean(r.Dossier)) {
+						d.Dossier = dossierRange(d.Dossier, nomServ)
+					}
 					d.Nom = g.nomLibre(d.Dossier, nomFichierSur(nomServ, ""))
 					d.NomAuto = false
 				}

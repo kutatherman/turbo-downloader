@@ -31,6 +31,12 @@ un téléchargement coupé reprend toujours là où il s'était arrêté, jamais
 - **Mises à jour automatiques** de l'application et de yt-dlp.
 - **Icône près de l'horloge** et notifications Windows : la fenêtre se ferme, les téléchargements continuent.
 - **Rangement automatique** par type (Vidéos, Musique, Documents…).
+- **Liens Google Drive, Mediafire, Dropbox et OneDrive** : le vrai fichier est trouvé tout seul.
+- **Envoi depuis le téléphone** par le Wi-Fi (page web protégée par un code).
+- **Presse-papiers** : un lien de fichier copié est proposé au téléchargement.
+- **Abonnements** à des chaînes et playlists YouTube : les nouvelles vidéos arrivent toutes seules.
+- **Langue audio** au choix pour les vidéos doublées.
+- **Alerte « déjà téléchargé »** et **sauvegarde des réglages** dans un fichier.
 - Interface en **français et en anglais**, 4 palettes de couleurs, mode clair / sombre, interface adaptée aux petites fenêtres.
 
 ## Installation
@@ -83,7 +89,9 @@ Chrome, Edge and Firefox, page analysis, web page videos (quality, audio only, s
 powered by yt-dlp), torrents and magnet links with optional online services when peer-to-peer is
 blocked, speed limits, antivirus scan after download, scheduling (night plans) and daily data cap,
 automatic retry when the connection comes back, sleep or shutdown when the queue is done, automatic
-updates, tray icon with Windows notifications, sorting by file type, French and English interface,
+updates, tray icon with Windows notifications, sorting by file type, Google Drive / Mediafire / Dropbox /
+OneDrive links, sending links from your phone over Wi-Fi, clipboard monitoring, YouTube channel and
+playlist subscriptions, audio language choice, "already downloaded" warning, settings backup, French and English interface,
 light / dark themes.
 
 **Install**: get `Turbo-Downloader-Setup.exe` (or the portable `Turbo-Downloader-portable.zip`) from the [Releases](../../releases). If Windows shows

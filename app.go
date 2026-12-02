@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const Version = "2.2.0"
+const Version = "2.3.0"
 
 type App struct {
 	ctx context.Context
@@ -50,6 +50,10 @@ func (a *App) startup(ctx context.Context) {
 	a.demarrerZone()
 	go a.surveillerReseau()
 	go a.verifierMajAuto()
+	go a.surveillerPressePapiers()
+	abos.charger()
+	go a.surveillerAbos()
+	a.majTelephone()
 	a.traiterArguments(os.Args[1:])
 	wr.OnFileDrop(ctx, func(x, y int, chemins []string) { a.deposerFichiers(chemins) })
 }
@@ -150,7 +154,13 @@ func (a *App) Reglages() Reglages            { return lireReglages() }
 func (a *App) ReglagesDefaut() Reglages      { return reglagesParDefaut() }
 func (a *App) DetecterProxy() DetectionProxy { return DetecterProxySysteme() }
 
-func (a *App) EnregistrerReglages(r Reglages) error { return sauverReglages(r) }
+func (a *App) EnregistrerReglages(r Reglages) error {
+	// Le code du téléphone ne change que par « Nouveau code » : l'interface peut en avoir une copie ancienne
+	r.TelephoneCode = lireReglages().TelephoneCode
+	err := sauverReglages(r)
+	a.majTelephone() // service téléphone activé ou coupé
+	return err
+}
 
 // Ajouter : plusieurs liens (HTTP ou magnet) d'un coup ; renvoie le nombre ajouté
 func (a *App) Ajouter(liens []string, dossier, referer, cookie, ua string) (int, error) {
@@ -306,7 +316,7 @@ func (a *App) InstallerOutils() {
 }
 
 func (a *App) AnalyserVideo(lien string, playlist bool) (InfoVideo, error) {
-	return analyserVideo(strings.TrimSpace(lien), playlist, func(etape string) { wr.EventsEmit(a.ctx, "analyse", etape) })
+	return analyserVideo(strings.TrimSpace(lien), playlist, 0, func(etape string) { wr.EventsEmit(a.ctx, "analyse", etape) })
 }
 
 func (a *App) AjouterVideo(c ChoixVideo) {

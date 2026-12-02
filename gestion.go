@@ -61,6 +61,9 @@ type DL struct {
 	// Torrent confié au débrideur (choix de l'utilisateur à l'ajout ou par clic droit)
 	Debrider bool `json:"debrider,omitempty"`
 
+	// Lien direct déduit d'un lien d'hébergeur (Google Drive, Mediafire…), recalculé à chaque départ
+	Direct string `json:"-"`
+
 	annuler context.CancelFunc
 }
 
@@ -287,6 +290,9 @@ func (g *Gestion) ajouter(lien, dossier, nom, referer, cookie, ua string) *DL {
 	} else {
 		d.Type = "http"
 		d.Nom, d.NomAuto = nomFichierSur(nom, lien), nom == ""
+		if nom == "" && hebergeur(lien) != "" {
+			d.Nom = nomProvisoire(lien) // le vrai nom arrive avec la réponse du serveur
+		}
 		d.Message = "En attente"
 		if parDefaut {
 			d.Dossier = dossierRange(d.Dossier, d.Nom)
@@ -417,7 +423,7 @@ func (g *Gestion) changerLien(id, lien string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if d := g.trouver(id); d != nil && d.Type == "http" {
-		d.URL = strings.TrimSpace(lien)
+		d.URL, d.Direct = strings.TrimSpace(lien), ""
 		// En cours mais bloqué sur l'ancien lien : on coupe tout de suite, il repart avec le nouveau
 		if d.Etat == EtatEnCours && d.annuler != nil {
 			d.annuler()
