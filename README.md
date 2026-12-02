@@ -2,6 +2,12 @@
 
 <h1 align="center">Turbo-Downloader</h1>
 
+<p align="center">
+  <a href="https://github.com/kutatherman/turbo-downloader/releases/latest/download/Turbo-Downloader-Setup.exe"><img src="https://img.shields.io/badge/T%C3%A9l%C3%A9charger%20%2F%20Download-Windows%2010%2F11-ffb400?style=for-the-badge&logo=windows&logoColor=white" alt="Télécharger / Download"></a>
+  <br>
+  <a href="https://kutatherman.github.io/turbo-downloader/">Site / Website</a>
+</p>
+
 <p align="center"><b>Français</b> · <a href="#english">English</a></p>
 
 Gestionnaire de téléchargements pour Windows, pensé pour les connexions instables :
@@ -26,6 +32,9 @@ un téléchargement coupé reprend toujours là où il s'était arrêté, jamais
 Télécharge `Turbo-Downloader-Setup.exe` dans les [Releases](../../releases), puis lance-le.
 L'installateur propose d'ouvrir les fichiers `.torrent` et les liens magnet avec l'application,
 et de préparer l'extension pour Chrome ou Edge.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** → **Exécuter quand même**
+(le programme n'a pas encore de signature payante).
 
 Extension Firefox : sur [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/turbo-downloader-capture/).
 
@@ -67,7 +76,8 @@ Chrome, Edge and Firefox, page analysis, web page videos (quality, audio only, s
 powered by yt-dlp), torrents and magnet links with optional online services when peer-to-peer is
 blocked, speed limits, antivirus scan after download, light / dark themes.
 
-**Install**: get `Turbo-Downloader-Setup.exe` from the [Releases](../../releases).
+**Install**: get `Turbo-Downloader-Setup.exe` from the [Releases](../../releases). If Windows shows
+"Windows protected your PC", click **More info** → **Run anyway** (the program is not code-signed yet).
 
 **Build**: Go 1.27+, then
 `go build -tags desktop,production -ldflags "-s -w -H windowsgui" -o build\Turbo-Downloader.exe .`

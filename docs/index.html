@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turbo-Downloader</title>
+<meta name="description" content="Gestionnaire de téléchargements gratuit pour Windows : reprise après coupure, connexions multiples, vérification. Free download manager for Windows.">
+<link rel="icon" href="logo.png">
+<style>
+  /* Couleurs reprises du logo : bleu nuit, jaune-orangé */
+  :root {
+    --nuit: #0b1a4a; --nuit-2: #133a9a; --jaune: #ffd23f; --orange: #ff9f1c;
+    --fond: #f5f7fc; --surface: #ffffff; --texte: #16204a; --texte-2: #5b6488; --bord: #dde3f3;
+    --rayon: 14px; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fond: #0a0f24; --surface: #121a38; --texte: #e8ecfa; --texte-2: #9aa4c8; --bord: #24305a; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--fond); color: var(--texte); }
+  a { color: inherit; }
+  .bloc { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+
+  /* Bandeau du haut */
+  header { background: linear-gradient(160deg, var(--nuit), var(--nuit-2)); color: #fff; padding: 20px 0 64px; }
+  .barre { display: flex; justify-content: flex-end; gap: 8px; }
+  .langue { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 999px; padding: 4px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+  .langue[aria-pressed="true"] { background: var(--jaune); color: var(--nuit); border-color: var(--jaune); font-weight: 600; }
+  .heros { display: grid; grid-template-columns: 220px 1fr; gap: 40px; align-items: center; margin-top: 24px; }
+  .heros img { width: 100%; filter: drop-shadow(0 16px 40px rgba(0,0,0,.45)); animation: flotte 5s ease-in-out infinite; }
+  @keyframes flotte { 50% { transform: translateY(-8px); } }
+  h1 { margin: 0; font-size: clamp(32px, 6vw, 52px); line-height: 1.1; color: var(--jaune); }
+  .slogan { font-size: 19px; opacity: .9; margin: 10px 0 26px; }
+
+  /* Bouton de téléchargement */
+  .telecharger { display: inline-flex; align-items: center; gap: 12px; background: linear-gradient(180deg, var(--jaune), var(--orange)); color: var(--nuit); text-decoration: none; font-weight: 700; font-size: 19px; padding: 14px 28px; border-radius: 999px; box-shadow: 0 10px 28px rgba(255,159,28,.4); transition: transform .15s ease, box-shadow .15s ease; }
+  .telecharger:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255,159,28,.55); }
+  .telecharger:active { transform: translateY(0) scale(.98); }
+  .telecharger svg { width: 22px; height: 22px; }
+  .details { font-size: 14px; opacity: .8; margin-top: 12px; }
+  .details a { opacity: 1; }
+
+  /* Avertissement SmartScreen : apparaît en douceur après le clic */
+  .avis { max-width: 980px; margin: -36px auto 0; padding: 0 16px; }
+  .avis div { background: var(--surface); border: 1px solid var(--bord); border-left: 5px solid var(--orange); border-radius: var(--rayon); padding: 16px 20px; box-shadow: 0 10px 30px rgba(10,20,60,.12); opacity: 0; transform: translateY(12px); transition: opacity .4s ease, transform .4s ease; }
+  .avis.visible div { opacity: 1; transform: none; }
+  .avis p { margin: 4px 0; }
+
+  section { padding: 48px 0 8px; }
+  h2 { font-size: 24px; margin: 0 0 20px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .carte { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 18px 20px; }
+  .carte b { display: block; margin-bottom: 4px; }
+  .carte span { color: var(--texte-2); font-size: 15px; }
+  ol { padding-left: 22px; } ol li { margin: 6px 0; }
+  footer { margin: 56px 0 0; padding: 24px 0 40px; border-top: 1px solid var(--bord); color: var(--texte-2); font-size: 14px; }
+  footer .bloc { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+
+  /* Une seule langue visible à la fois */
+  html[lang="fr"] [lang="en"], html[lang="en"] [lang="fr"] { display: none !important; }
+
+  @media (max-width: 640px) {
+    .heros { grid-template-columns: 1fr; text-align: center; gap: 16px; }
+    .heros img { width: 150px; margin: 0 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .heros img { animation: none; }
+    .avis div, .telecharger { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bloc">
+    <div class="barre">
+      <button class="langue" data-choix="fr" aria-pressed="true">Français</button>
+      <button class="langue" data-choix="en" aria-pressed="false">English</button>
+    </div>
+    <div class="heros">
+      <img src="logo.png" alt="Turbo-Downloader">
+      <div>
+        <h1>Turbo-Downloader</h1>
+        <p class="slogan">
+          <span lang="fr">Vos téléchargements plus rapides, et repris là où ils se sont arrêtés après une coupure.</span>
+          <span lang="en">Faster downloads that resume exactly where they stopped after a network drop.</span>
+        </p>
+        <a class="telecharger" id="telecharger" href="https://github.com/kutatherman/turbo-downloader/releases/latest/download/Turbo-Downloader-Setup.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
+          <span lang="fr">Télécharger gratuitement</span>
+          <span lang="en">Free download</span>
+        </a>
+        <p class="details">
+          <span lang="fr">Version <b class="version">2.1.0</b> · Windows 10 / 11 (64 bits) · 9,6 Mo ·
+            <a href="https://github.com/kutatherman/turbo-downloader/releases">toutes les versions</a></span>
+          <span lang="en">Version <b class="version">2.1.0</b> · Windows 10 / 11 (64-bit) · 9.6 MB ·
+            <a href="https://github.com/kutatherman/turbo-downloader/releases">all versions</a></span>
+        </p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Message montré après le clic : Windows avertit pour tout programme récent non signé -->
+<div class="avis" id="avis" hidden>
+  <div role="status">
+    <p lang="fr"><b>Le téléchargement a commencé.</b> Si Windows affiche « Windows a protégé votre ordinateur »,
+      cliquez sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b> : le programme est récent et n'a pas
+      encore de signature payante, il ne contient rien de dangereux (son code est public).</p>
+    <p lang="en"><b>Your download has started.</b> If Windows shows "Windows protected your PC", click
+      <b>More info</b> then <b>Run anyway</b>: the program is new and not yet signed with a paid certificate; it is safe
+      and its code is public.</p>
+  </div>
+</div>
+
+<main class="bloc">
+  <section>
+    <h2><span lang="fr">Ce qu'il fait</span><span lang="en">What it does</span></h2>
+    <div class="grille">
+      <div class="carte" lang="fr"><b>Reprise après coupure</b><span>À l'octet près, même après un redémarrage du PC. Jamais de zéro.</span></div>
+      <div class="carte" lang="en"><b>Resume after drops</b><span>Byte-exact, even after a reboot. Never from zero.</span></div>
+      <div class="carte" lang="fr"><b>Plusieurs connexions</b><span>Jusqu'à 16 connexions par fichier pour aller plus vite.</span></div>
+      <div class="carte" lang="en"><b>Multiple connections</b><span>Up to 16 connections per file for higher speed.</span></div>
+      <div class="carte" lang="fr"><b>Capture du navigateur</b><span>Chrome, Edge et Firefox confient leurs téléchargements à l'application.</span></div>
+      <div class="carte" lang="en"><b>Browser capture</b><span>Chrome, Edge and Firefox hand their downloads to the application.</span></div>
+      <div class="carte" lang="fr"><b>Vidéos des pages web</b><span>Choix de la qualité, audio seul MP3 ou M4A, sous-titres, listes de lecture.</span></div>
+      <div class="carte" lang="en"><b>Web page videos</b><span>Pick the quality, audio only (MP3 or M4A), subtitles, playlists.</span></div>
+      <div class="carte" lang="fr"><b>Torrents et liens magnet</b><span>Avec passage possible par un service en ligne si votre réseau les bloque.</span></div>
+      <div class="carte" lang="en"><b>Torrents and magnet links</b><span>With an optional online service when your network blocks them.</span></div>
+      <div class="carte" lang="fr"><b>Proxy et vérification</b><span>Proxy HTTP ou SOCKS avec mot de passe, contrôle MD5 / SHA-256, antivirus après téléchargement.</span></div>
+      <div class="carte" lang="en"><b>Proxy and verification</b><span>HTTP or SOCKS proxy with password, MD5 / SHA-256 check, antivirus scan after download.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span lang="fr">Installation</span><span lang="en">Installation</span></h2>
+    <ol lang="fr">
+      <li>Cliquez sur <b>Télécharger gratuitement</b> ci-dessus.</li>
+      <li>Ouvrez <code>Turbo-Downloader-Setup.exe</code> et suivez l'installateur.</li>
+      <li>Cochez si vous voulez ouvrir les fichiers <code>.torrent</code> et les liens magnet avec l'application, et préparer l'extension pour Chrome ou Edge.</li>
+      <li>Une ancienne version déjà installée est mise à jour automatiquement, vos réglages sont gardés.</li>
+    </ol>
+    <ol lang="en">
+      <li>Click <b>Free download</b> above.</li>
+      <li>Open <code>Turbo-Downloader-Setup.exe</code> and follow the installer.</li>
+      <li>Choose whether to open <code>.torrent</code> files and magnet links with the application, and to prepare the Chrome or Edge extension.</li>
+      <li>An older installed version is updated automatically; your settings are kept.</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="bloc">
+    <span lang="fr">Gratuit, sans publicité, sans collecte de données.</span>
+    <span lang="en">Free, no ads, no data collection.</span>
+    <a href="https://github.com/kutatherman/turbo-downloader"><span lang="fr">Code source</span><span lang="en">Source code</span></a>
+    <a href="confidentialite.html"><span lang="fr">Confidentialité</span><span lang="en">Privacy</span></a>
+  </div>
+</footer>
+
+<script>
+  // Langue : choix mémorisé, sinon celle du navigateur
+  const boutons = document.querySelectorAll(".langue");
+  function langue(code) {
+    document.documentElement.lang = code;
+    boutons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.choix === code)));
+    try { localStorage.setItem("langue", code); } catch (e) { /* stockage indisponible : sans importance */ }
+  }
+  let memo = null;
+  try { memo = localStorage.getItem("langue"); } catch (e) { /* idem */ }
+  langue(memo || ((navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en"));
+  boutons.forEach((b) => b.addEventListener("click", () => langue(b.dataset.choix)));
+
+  // Après le clic : l'avis SmartScreen apparaît en douceur
+  document.getElementById("telecharger").addEventListener("click", () => {
+    const avis = document.getElementById("avis");
+    avis.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => avis.classList.add("visible")));
+  });
+
+  // Numéro de la dernière version, lu sur GitHub (la valeur écrite dans la page sert si GitHub ne répond pas)
+  fetch("https://api.github.com/repos/kutatherman/turbo-downloader/releases/latest")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j || !j.tag_name) return;
+      document.querySelectorAll(".version").forEach((v) => (v.textContent = j.tag_name.replace(/^v/, "")));
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
