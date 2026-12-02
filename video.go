@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -75,30 +76,57 @@ func etatOutils() EtatOutils {
 	return EtatOutils{Ytdlp: cheminOutil("yt-dlp.exe") != "", Ffmpeg: cheminOutil("ffmpeg.exe") != ""}
 }
 
+// clientOutils : délais d'attente pour la connexion et la réponse. Sans eux, un proxy qui
+// accepte la connexion puis ne répond plus bloquait le téléchargement sans fin et sans message.
+func clientOutils() *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 proxyCourant,
+		DialContext:           (&net.Dialer{Timeout: 20 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   20 * time.Second,
+		ResponseHeaderTimeout: 40 * time.Second,
+	}}
+}
+
 // telechargerOutil : téléchargement avec reprise (.part + Range), relancé sur coupure ;
-// la progression part vers l'interface par l'évènement evt
+// la progression part vers l'interface par l'évènement evt (avec l'étape en cours)
 func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 	part := dest + ".part"
 	complet := false
+	derniereErreur := ""
 	for essai := 0; essai < 40; essai++ {
-		req, _ := http.NewRequest("GET", lien, nil)
+		etape := tr("Connexion…", "Connecting…")
+		if essai > 0 {
+			etape = fmt.Sprintf(tr("Nouvel essai %d/40 (%s)…", "Retry %d/40 (%s)…"), essai, derniereErreur)
+		}
+		wr.EventsEmit(a.ctx, evt, map[string]any{"libelle": libelle, "recu": fsize(part), "total": 0, "etape": etape})
+		// Flux bloqué (plus aucun octet pendant 45 s) : on coupe et on reprend où on en était
+		ctx, couper := context.WithCancel(context.Background())
+		chien := time.AfterFunc(45*time.Second, couper)
+		req, _ := http.NewRequestWithContext(ctx, "GET", lien, nil)
 		req.Header.Set("User-Agent", uaDefaut)
 		deb := fsize(part)
 		if deb > 0 {
 			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", deb))
 		}
-		r, err := client(0).Do(req)
+		r, err := clientOutils().Do(req)
 		if err != nil {
+			chien.Stop()
+			couper()
+			derniereErreur = errCourt(err)
 			time.Sleep(3 * time.Second)
 			continue
 		}
 		if r.StatusCode == 416 { // déjà complet
 			r.Body.Close()
+			chien.Stop()
+			couper()
 			complet = true
 			break
 		}
 		if r.StatusCode != 200 && r.StatusCode != 206 {
 			r.Body.Close()
+			chien.Stop()
+			couper()
 			return fmt.Errorf("serveur : code %d", r.StatusCode)
 		}
 		if r.StatusCode == 200 {
@@ -108,6 +136,8 @@ func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 		f, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
 			r.Body.Close()
+			chien.Stop()
+			couper()
 			return err
 		}
 		f.Truncate(deb)
@@ -117,6 +147,7 @@ func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 		for {
 			n, e := r.Body.Read(buf)
 			if n > 0 {
+				chien.Reset(45 * time.Second) // des octets arrivent : le flux n'est pas bloqué
 				if _, errL = f.Write(buf[:n]); errL != nil {
 					break
 				}
@@ -135,6 +166,11 @@ func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 		}
 		r.Body.Close()
 		f.Close()
+		chien.Stop()
+		couper()
+		if errL != nil {
+			derniereErreur = errCourt(errL)
+		}
 		if errL == nil && (r.ContentLength < 0 || cur >= total) {
 			complet = true
 			break
@@ -142,7 +178,7 @@ func (a *App) telechargerOutil(lien, dest, libelle, evt string) error {
 		time.Sleep(3 * time.Second) // coupure : on reprend où on en était
 	}
 	if !complet {
-		return errors.New("connexion trop instable, réessaie plus tard (la partie reçue est gardée)")
+		return errors.New("connexion trop instable, réessaie plus tard (la partie reçue est gardée) : " + derniereErreur)
 	}
 	os.Remove(dest)
 	return os.Rename(part, dest)

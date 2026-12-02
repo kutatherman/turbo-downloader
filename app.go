@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const Version = "2.3.1"
+const Version = "2.3.2"
 
 type App struct {
 	ctx context.Context

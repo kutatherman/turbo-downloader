@@ -787,29 +787,35 @@ document.addEventListener("paste", (e) => {
 let infoMaj = null;
 function afficherMaj(m) {
   infoMaj = m;
+  // Bouton aussi dans l'onglet « Mises à jour » (le bandeau est caché derrière les préférences)
+  $("#pMajInstaller").textContent = "Installer la version " + m.version;
+  $("#pMajInstaller").hidden = false;
   $("#majTexte").textContent = `Turbo-Downloader ${m.version} est disponible.`;
   $("#majInstaller").disabled = false;
   const b = $("#bandeauMaj");
   b.classList.toggle("sortie", false);
   b.hidden = false;
 }
-$("#majInstaller").addEventListener("click", () => {
-  $("#majInstaller").disabled = true;
-  $("#majTexte").textContent = "Téléchargement de la mise à jour…";
+function lancerMaj() {
+  $("#majInstaller").disabled = $("#pMajInstaller").disabled = true;
+  $("#majTexte").textContent = $("#pMajEtat").textContent = "Téléchargement de la mise à jour…";
   App().InstallerMiseAJour();
-});
+}
+$("#majInstaller").addEventListener("click", lancerMaj);
+$("#pMajInstaller").addEventListener("click", lancerMaj);
 $("#majPlusTard").addEventListener("click", () => {
   const b = $("#bandeauMaj");
   b.classList.toggle("sortie", true);
   setTimeout(() => (b.hidden = true), 250);
 });
+$("#majSite").addEventListener("click", () => App().OuvrirLien("https://kutatherman.github.io/turbo-downloader/"));
 $("#majNotes").addEventListener("click", () => App().OuvrirLien("https://github.com/kutatherman/turbo-downloader/releases/latest"));
 $("#pMajVerifier").addEventListener("click", async () => {
   $("#pMajEtat").textContent = "Recherche…";
   try {
     const m = await App().VerifierMiseAJour();
     if (m) {
-      $("#pMajEtat").textContent = `Version ${m.version} disponible : voir le bandeau en haut de la liste.`;
+      $("#pMajEtat").textContent = `Version ${m.version} disponible.`;
       afficherMaj(m);
     } else {
       $("#pMajEtat").textContent = "✔ Tu as la dernière version.";
@@ -1014,14 +1020,20 @@ async function demarrer() {
   // Nouvelle version sur GitHub : bandeau en haut de la liste
   window.runtime.EventsOn("majApp", afficherMaj);
   window.runtime.EventsOn("majProgres", (p) => {
+    // Même texte dans le bandeau et dans l'onglet « Mises à jour »
+    const ecrire = (t) => ($("#majTexte").textContent = $("#pMajEtat").textContent = t);
     if (p.erreur) {
-      $("#majInstaller").disabled = false;
-      $("#majTexte").textContent = "Échec : " + p.erreur;
+      // Échec : on peut réessayer (la partie reçue est gardée) ou passer par le site
+      $("#majInstaller").disabled = $("#pMajInstaller").disabled = false;
+      $("#majInstaller").textContent = $("#pMajInstaller").textContent = "Réessayer";
+      $("#majSite").hidden = false;
+      ecrire("Échec : " + p.erreur);
       return toast("Mise à jour : " + p.erreur, "erreur");
     }
-    if (p.fini) return ($("#majTexte").textContent = "Installation de la nouvelle version…");
+    if (p.fini) return ecrire("Installation de la nouvelle version…");
+    if (p.etape) return ecrire("Mise à jour : " + p.etape);
     const pc = p.total > 0 ? Math.round((p.recu / p.total) * 100) : 0;
-    $("#majTexte").textContent = `Téléchargement de la mise à jour : ${taille(p.recu)} / ${taille(p.total)} (${pc} %)`;
+    ecrire(`Téléchargement de la mise à jour : ${taille(p.recu)} / ${taille(p.total)} (${pc} %)`);
   });
   window.runtime.EventsOn("outilsMaj", (p) => {
     const pc = p.total > 0 ? Math.round((p.recu / p.total) * 100) : 0;

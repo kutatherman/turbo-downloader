@@ -252,6 +252,7 @@ const EN = {
   "Déjà téléchargé": "Already downloaded", "Recherche du lien direct…": "Looking for the direct link…",
   "Google Drive : identifiant du fichier introuvable dans le lien": "Google Drive: file ID not found in the link",
   "Mediafire : fichier supprimé ou lien incorrect": "Mediafire: file deleted or wrong link",
+  "Réessayer": "Try again", "Télécharger depuis le site": "Download from the website",
   "Google Drive": "Google Drive", "Dropbox": "Dropbox", "OneDrive": "OneDrive", "Mediafire": "Mediafire",
 };
 
@@ -267,6 +268,9 @@ const MOTIFS = [
   [/^Version ([\d.]+)$/, "Version $1"],
   [/^Version ([\d.]+) disponible : voir le bandeau en haut de la liste\.$/, "Version $1 available: see the banner above the list."],
   [/^Turbo-Downloader ([\d.]+) est disponible\.$/, "Turbo-Downloader $1 is available."],
+  [/^Version ([\d.]+) disponible\.$/, "Version $1 available."],
+  [/^Installer la version ([\d.]+)$/, "Install version $1"],
+  [/^Mise à jour : (.+)$/s, (m, x) => "Update: " + tr(x)],
   [/^Téléchargement de la mise à jour : (.+)$/, "Downloading the update: $1"],
   [/^Proxy : (.+)$/, "Proxy: $1"],
   [/^Mode de vitesse : (.+)$/, (m, x) => "Speed mode: " + ({ BAS: "LOW", MOYEN: "MEDIUM", HAUT: "HIGH" }[x] || x)],
@@ -310,6 +314,7 @@ const MOTIFS = [
   [/^Envoi depuis le téléphone impossible : port (\d+) déjà utilisé$/, "Phone sending unavailable: port $1 already in use"],
   [/^(.+) — nouvel essai dans 10 s$/s, (m, x) => tr(x) + " — retrying in 10 s"],
   [/^Mediafire : (.+)$/s, "Mediafire: $1"],
+  [/^connexion trop instable, réessaie plus tard \(la partie reçue est gardée\) : (.*)$/s, "connection too unstable, try again later (the part received is kept): $1"],
   [/^Plafond du jour atteint \((\d+) Mo\) : reprise demain$/, "Daily cap reached ($1 MB): resuming tomorrow"],
   [/^Débrideur : (.+) \((\d+) %\) — le service télécharge pour toi$/, "Debrid service: $1 ($2 %) — the service is downloading for you"],
   [/^Débridé : (\d+) fichier\(s\) ajouté\(s\) en téléchargement direct$/, "Debrided: $1 file(s) added as direct downloads"],
